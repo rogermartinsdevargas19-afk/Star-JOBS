@@ -71,8 +71,8 @@ Não execute esses comandos sem verificar a empresa e a vaga. Não dê acesso ao
 - O candidato só consegue se candidatar a vagas publicadas de empresas verificadas.
 - A API verifica perfil, consentimento, idade e contrato no servidor; não confia apenas nos filtros do navegador.
 - Para candidatos menores de 18 anos, o fluxo aceita apenas oportunidades de Jovem Aprendiz.
-- Cada candidato pode se candidatar uma vez à mesma vaga.
-- A empresa verificada pode visualizar candidatos apenas das suas vagas e atualizar etapas.
+- Cada candidato pode se candidatar uma vez à mesma vaga e cancelar a candidatura enquanto estiver em Enviada ou Em análise.
+- A empresa verificada pode visualizar candidatos apenas das suas vagas, atualizar etapas e pausar oportunidades publicadas. Rascunhos e vagas ainda não publicadas podem ser excluídos.
 - Mudanças de status geram notificações para o candidato; novas candidaturas notificam a empresa.
 - A central permite marcar notificações individualmente ou todas como lidas.
 
