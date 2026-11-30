@@ -46,7 +46,7 @@ function safeRead(key, fallback) {
 }
 
 function App() {
-  const [profile, setProfile] = useState(() => safeRead(PROFILE_KEY, null));
+  const [profile, setProfile] = useState(null);
   const [jobCatalog, setJobCatalog] = useState(JOBS);
   const [tab, setTab] = useState('Vagas');
   const [query, setQuery] = useState('');
@@ -71,11 +71,17 @@ function App() {
 
   useEffect(() => {
     let active = true;
+    const legacyProfile = safeRead(PROFILE_KEY,null);
+    if (legacyProfile) setProfile(legacyProfile);
     (async () => {
       try {
         const data = await apiRequest('data');
         if (!active) return;
         if (data.profile) setProfile(data.profile);
+        else if (legacyProfile) {
+          await apiRequest('data',{method:'PUT',body:JSON.stringify({profile:legacyProfile,savedJobs:saved,applications,completedCourses:completed,resumes:[resume]})});
+        }
+        localStorage.removeItem(PROFILE_KEY);
         if (Array.isArray(data.savedJobs)) setSaved(data.savedJobs);
         if (Array.isArray(data.applications)) setApplications(data.applications);
         if (Array.isArray(data.completedCourses)) setCompleted(data.completedCourses);
@@ -108,7 +114,6 @@ function App() {
     return () => clearTimeout(timer);
   }, [databaseLoaded, profile, saved, applications, completed, resume]);
 
-  useEffect(() => { if (profile) localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }, [profile]);
   useEffect(() => { localStorage.setItem('startjobs.saved.v1', JSON.stringify(saved)); }, [saved]);
   useEffect(() => { localStorage.setItem(APPLICATIONS_KEY, JSON.stringify(applications)); }, [applications]);
   useEffect(() => { localStorage.setItem(COMPLETED_KEY, JSON.stringify(completed)); }, [completed]);
