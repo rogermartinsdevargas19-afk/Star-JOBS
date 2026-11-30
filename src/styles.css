@@ -130,3 +130,7 @@ button:disabled{cursor:not-allowed;opacity:.72}
   .chat-compose{padding:11px}
 }
 @media(prefers-reduced-motion:reduce){.chat-spin{animation:none}}
+
+.chat-head-status{display:flex;align-items:center;gap:8px}
+.chat-online-count{display:inline-flex;align-items:center;gap:5px;color:#0b9b70;font-size:9px;font-weight:700;white-space:nowrap}
+@media(max-width:420px){.chat-head-status{align-items:flex-end;flex-direction:column;gap:5px}}
