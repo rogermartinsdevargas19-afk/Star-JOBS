@@ -6,7 +6,7 @@ import {
   ArrowRight, ArrowLeft, Check, CheckCircle2, CircleHelp, Sparkles, UserRound, FileText,
   BookOpen, Send, Home, Menu, X, SlidersHorizontal, Laptop, Building2, CalendarDays,
   Award, ChevronRight, ShieldCheck, Trash2, Pencil, Download, Heart, Target, Lightbulb,
-  MessageCircle, Wallet, Clock, CircleCheck, CircleDot, Eye, Users, Star, Plus, LockKeyhole
+  MessageCircle, Wallet, Clock, CircleCheck, CircleDot, Eye, Users, Star, Plus, LockKeyhole, Wifi, WifiOff, LoaderCircle
 } from 'lucide-react';
 
 const PROFILE_KEY = 'startjobs.profile.v1';
@@ -128,7 +128,7 @@ function App() {
   }
 
   const nav = [
-    {name:'Vagas',icon:Search},{name:'Candidaturas',icon:Send},{name:'Aprender',icon:BookOpen},{name:'Perfil',icon:UserRound}
+    {name:'Vagas',icon:Search},{name:'Bate-papo',icon:MessageCircle},{name:'Candidaturas',icon:Send},{name:'Aprender',icon:BookOpen},{name:'Perfil',icon:UserRound}
   ];
 
   return <div className="app-shell">
@@ -151,6 +151,8 @@ function App() {
           {!visibleJobs.length && <div className="empty-state"><Search size={30}/><h3>Nenhuma vaga encontrada</h3><p>Tente mudar os filtros ou usar outros termos de busca.</p><button className="secondary-btn" onClick={()=>{setFilter('Todas');setQuery('')}}>Limpar filtros</button></div>}
         </div><aside className="side-column"><div className="side-card profile-progress"><div className="side-card-title"><h3>Seu perfil</h3><span className="tiny-icon"><Target size={17}/></span></div><div className="progress-ring"><strong>{profile?.fullName? '75':'25'}%</strong></div><p>{profile?.fullName?'Você está no caminho certo!':'Complete seu perfil para receber recomendações melhores.'}</p><button className="text-action" onClick={()=>{setEditing(true);setModalOpen(true)}}> {profile?.fullName?'Editar perfil':'Começar agora'} <ArrowRight size={15}/></button></div><div className="side-card tip-card"><div className="tip-icon"><Lightbulb size={19}/></div><span className="eyebrow blue">DICA DE CARREIRA</span><h3>Você não precisa ter experiência para começar.</h3><p>Projetos pessoais, cursos e vontade de aprender também contam no seu currículo.</p><button className="text-action" onClick={()=>setTab('Aprender')}>Explorar dicas <ArrowRight size={15}/></button></div><div className="trust-note"><ShieldCheck size={18}/><span>Seus dados são seus. Você controla suas informações e pode excluí-las quando quiser.</span></div></aside></div>
       </section>}
+
+      {tab==='Bate-papo' && <ChatPage profile={profile}/>}
 
       {tab==='Candidaturas' && <section className="page-section"><div className="page-intro"><span className="eyebrow blue">ACOMPANHE SEU CAMINHO</span><h1>Minhas candidaturas</h1><p>Um passo de cada vez. Acompanhe suas oportunidades e saiba o que fazer em cada etapa.</p></div>{applications.length===0?<div className="empty-state large"><div className="empty-illustration"><Send size={28}/></div><h3>Sua próxima oportunidade começa aqui</h3><p>Quando você se candidatar a uma vaga, poderá acompanhar o andamento por aqui.</p><button className="primary-btn" onClick={()=>setTab('Vagas')}>Explorar vagas <ArrowRight size={16}/></button></div>:<div className="application-list">{applications.map(app=>{const job=JOBS.find(j=>j.id===app.jobId);return <div className="application-card" key={app.id}><div className="application-head"><div className="company-logo" style={{background:job?.color}}>{job?.initials}</div><div className="application-title"><h3>{job?.title}</h3><p>{job?.company} · {app.date}</p></div><span className="status-pill"><span/> {app.status}</span></div><div className="timeline">{['Enviado','Visualizado','Entrevista','Resultado'].map((s,i)=><div className={'timeline-step '+(i===0?'done':'')} key={s}><span className="timeline-dot">{i===0?<Check size={12}/>:i+1}</span><small>{s}</small></div>)}</div><div className="application-tip"><Lightbulb size={17}/><p><strong>Dica:</strong> {app.status==='Enviado'?'Continue acompanhando seu e-mail e telefone. Aproveite para pesquisar sobre a empresa e preparar uma breve apresentação.':'Prepare-se para a próxima etapa e mantenha seus dados de contato atualizados.'}</p></div></div>})}</div>}</section>}
 
