@@ -71,8 +71,8 @@ async function createNotification(userId, kind, title, message, link = "") {
     values (${userId}::uuid,${kind},${title},${message},${link})`;
 }
 
-function validText(value, max) {
-  return typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
+function validText(value, max, min = 1) {
+  return typeof value === "string" && value.trim().length >= min && value.trim().length <= max;
 }
 
 export default async (req) => {
@@ -94,11 +94,13 @@ export default async (req) => {
     if (!["GET","HEAD","OPTIONS"].includes(method) && !sameOrigin(req,url)) return json({error:"Origem da requisição não autorizada."},403);
 
     if (path === "jobs" && method === "GET") {
-      for (const job of JOBS) {
-        await db().sql`insert into job_catalog (id,payload,source,published)
-          values (${job.id},${JSON.stringify(job)}::jsonb,'demo',true)
-          on conflict (id) do update set payload=excluded.payload, updated_at=now()
-          where job_catalog.source='demo'`;
+      const seedState = await db().sql`select count(*)::int as count from job_catalog where source='demo'`;
+      if (Number(seedState[0]?.count || 0) === 0) {
+        for (const job of JOBS) {
+          await db().sql`insert into job_catalog (id,payload,source,published)
+            values (${job.id},${JSON.stringify(job)}::jsonb,'demo',true)
+            on conflict (id) do nothing`;
+        }
       }
       const demos = await db().sql`select payload from job_catalog where published=true order by created_at asc`;
       const companyRows = await db().sql`select cj.id,cj.payload,cp.company_name from company_jobs cj
@@ -327,6 +329,7 @@ export default async (req) => {
       return json({ messages:messages.reverse(), onlineCount:online[0]?.count || 0 });
     }
     if (path === "chat" && method === "POST") {
+      if (!await rateLimit(userId,"chat-message",12,60)) return json({error:"Você está enviando mensagens muito rapidamente. Aguarde."},429);
       const value = await body(req);
       if (!ROOMS.has(value.room) || !validText(value.displayName,24) || !validText(value.content,500)) {
         return json({ error:"Sala, apelido ou mensagem inválidos." }, 400);
@@ -338,6 +341,7 @@ export default async (req) => {
       return json(rows[0], 201);
     }
     if (path === "chat/presence" && method === "POST") {
+      if (!await rateLimit(userId,"chat-presence",40,60)) return json({error:"Atualização de presença muito frequente."},429);
       const value = await body(req);
       if (!ROOMS.has(value.room)) return json({ error:"Sala inválida." }, 400);
       const name = validText(value.displayName,24) ? value.displayName.trim().slice(0,24) : "Participante";
