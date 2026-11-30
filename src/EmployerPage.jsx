@@ -1,49 +1,31 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Building2, Plus, BriefcaseBusiness, MapPin, Laptop, Trash2, Info, LoaderCircle, Database, WifiOff } from 'lucide-react';
-import { getSupabase, ensureAnonymousSession } from './supabase.js';
+import React, { useEffect, useState } from 'react';
+import { Building2, Plus, MapPin, Laptop, Trash2, Info, LoaderCircle, Database, WifiOff } from 'lucide-react';
+import { apiRequest } from './netlifyApi.js';
 
 const KEY = 'startjobs.employer.drafts.v1';
 const emptyForm = { company:'', title:'', city:'', mode:'Presencial', contract:'Jovem Aprendiz', description:'' };
 const readLocal = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 
 export default function EmployerPage() {
-  const supabase = useMemo(() => getSupabase(), []);
   const [jobs, setJobs] = useState(readLocal);
   const [form, setForm] = useState(emptyForm);
-  const [notice, setNotice] = useState('');
-  const [loading, setLoading] = useState(Boolean(supabase));
+  const [notice, setNotice] = useState('Conectando ao Netlify Database…');
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [userId, setUserId] = useState(null);
   const [databaseReady, setDatabaseReady] = useState(false);
 
   useEffect(() => {
     let active = true;
-    async function loadDrafts() {
-      if (!supabase) { setLoading(false); setNotice('Banco não conectado. Os rascunhos ficam somente neste navegador.'); return; }
-      try {
-        const session = await ensureAnonymousSession(supabase);
-        if (!session?.user?.id) throw new Error('Não foi possível iniciar sua sessão.');
-        if (!active) return;
-        setUserId(session.user.id);
-        const { data, error } = await supabase.from('employer_job_drafts')
-          .select('id, company, title, city, mode, contract, description, status, created_at')
-          .order('created_at', { ascending:false });
-        if (error) throw error;
-        if (!active) return;
-        const rows = (data || []).map(row => ({ ...row, createdAt:row.created_at }));
-        setJobs(rows);
-        setDatabaseReady(true);
-        setNotice('Banco conectado. Seus rascunhos estão salvos na nuvem e só você pode visualizá-los.');
-      } catch (error) {
-        if (active) {
-          setNotice(error.message || 'Não foi possível carregar os rascunhos do banco.');
-          setDatabaseReady(false);
-        }
-      } finally { if (active) setLoading(false); }
-    }
-    loadDrafts();
+    apiRequest('employer/drafts').then(rows => {
+      if (!active) return;
+      setJobs(rows.map(row => ({ ...row, createdAt:row.created_at })));
+      setDatabaseReady(true);
+      setNotice('Banco conectado. Seus rascunhos ficam privados e sincronizados na nuvem.');
+    }).catch(error => {
+      if (active) setNotice(error.message || 'Banco indisponível. Os rascunhos serão mantidos neste navegador.');
+    }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [supabase]);
+  }, []);
 
   useEffect(() => {
     if (!databaseReady) {
@@ -53,43 +35,36 @@ export default function EmployerPage() {
 
   async function publish(event) {
     event.preventDefault();
-    if (!form.company.trim() || !form.title.trim() || !form.city.trim() || !form.description.trim()) {
+    if (![form.company,form.title,form.city,form.description].every(value => value.trim())) {
       setNotice('Preencha todos os campos para salvar o rascunho.'); return;
     }
     setSaving(true);
     try {
-      if (supabase && userId && databaseReady) {
-        const { data, error } = await supabase.from('employer_job_drafts').insert({
-          user_id:userId, company:form.company.trim(), title:form.title.trim(), city:form.city.trim(),
-          mode:form.mode, contract:form.contract, description:form.description.trim()
-        }).select('id, company, title, city, mode, contract, description, status, created_at').single();
-        if (error) throw error;
-        setJobs(previous => [{ ...data, createdAt:data.created_at }, ...previous]);
-        setNotice('Rascunho salvo no banco de dados Supabase.');
-      } else {
-        const local = { id:Date.now(), ...form, status:'Rascunho', createdAt:new Date().toISOString() };
-        setJobs(previous => [local, ...previous]);
-        setNotice('Banco indisponível: rascunho salvo apenas neste navegador.');
-      }
+      const row = await apiRequest('employer/drafts', { method:'POST', body:JSON.stringify(form) });
+      setJobs(previous => [{ ...row, createdAt:row.created_at }, ...previous]);
+      setDatabaseReady(true);
+      setNotice('Rascunho salvo no Netlify Database.');
       setForm(emptyForm);
     } catch (error) {
-      setNotice(error.message || 'Não foi possível salvar o rascunho.');
+      const local = { id:Date.now(), ...form, status:'Rascunho (local)', createdAt:new Date().toISOString() };
+      setJobs(previous => [local, ...previous]);
+      setNotice('Não foi possível conectar ao banco. Rascunho salvo apenas neste navegador: ' + error.message);
     } finally { setSaving(false); }
   }
 
   async function removeDraft(id) {
-    if (supabase && databaseReady) {
-      const { error } = await supabase.from('employer_job_drafts').delete().eq('id', id);
-      if (error) { setNotice(error.message || 'Não foi possível excluir o rascunho.'); return; }
+    if (databaseReady) {
+      try { await apiRequest('employer/drafts?id=' + encodeURIComponent(id), { method:'DELETE' }); }
+      catch (error) { setNotice(error.message || 'Não foi possível excluir o rascunho.'); return; }
     }
     setJobs(previous => previous.filter(item => item.id !== id));
-    setNotice(databaseReady ? 'Rascunho excluído do banco.' : 'Rascunho removido deste navegador.');
+    setNotice(databaseReady ? 'Rascunho excluído do Netlify Database.' : 'Rascunho removido deste navegador.');
   }
 
   return <section className="page-section employer-page">
     <div className="page-intro"><span className="eyebrow blue">ÁREA DE EMPRESAS</span><h1>Encontre novos talentos</h1><p>Prepare oportunidades inclusivas para quem está começando a carreira.</p></div>
-    <div className="employer-notice"><Info size={18}/><span><strong>{databaseReady ? 'Banco de dados conectado:' : 'Atenção:'}</strong> {notice || 'Verificando conexão com o Supabase…'} A publicação pública ainda depende de cadastro empresarial verificado.</span></div>
-    {!supabase && <div className="employer-notice"><WifiOff size={18}/><span>Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY para usar o banco de dados.</span></div>}
+    <div className="employer-notice"><Info size={18}/><span><strong>{databaseReady ? 'Netlify Database conectado:' : 'Banco de dados:'}</strong> {notice} A publicação pública ainda depende de cadastro empresarial verificado.</span></div>
+    {!databaseReady && !loading && <div className="employer-notice"><WifiOff size={18}/><span>Verifique se o Netlify Database foi provisionado e se a variável STARTJOBS_SESSION_SECRET está configurada no ambiente do site.</span></div>}
     <div className="employer-grid">
       <form className="employer-form" onSubmit={publish}><div className="side-card-title"><h2><Plus size={18}/> Criar oportunidade</h2><Building2 size={20}/></div>
         <label className="field"><span>Nome da empresa</span><input value={form.company} onChange={e=>setForm(p=>({...p,company:e.target.value}))} maxLength={80}/></label>
