@@ -196,6 +196,25 @@ export default async (req) => {
         job:{...job.payload,id:job.id}},201);
     }
 
+    if (path === "applications/withdraw" && method === "POST") {
+      if (!await rateLimit(userId,"application-withdraw",10,3600)) return json({error:"Limite de cancelamentos atingido."},429);
+      const value=await body(req);
+      if (!validText(value.id,36) || !/^[0-9a-f-]{36}$/i.test(value.id)) return json({error:"Candidatura inválida."},400);
+      const owned=await db().sql`select a.id,a.status,cp.user_id as employer_user_id,j.payload
+        from job_applications a join company_jobs j on j.id=a.job_id
+        join company_profiles cp on cp.id=j.company_id
+        where a.id=${value.id}::uuid and a.candidate_user_id=${userId}::uuid`;
+      if (!owned.length || !["Enviada","Em análise"].includes(owned[0].status))
+        return json({error:"Esta candidatura não pode mais ser cancelada."},409);
+      const updated=await db().sql`update job_applications set status='Cancelada',
+        history=history || jsonb_build_array(jsonb_build_object('status','Cancelada','at',now(),'by','candidate')),
+        updated_at=now() where id=${value.id}::uuid and candidate_user_id=${userId}::uuid
+        returning id,status,history`;
+      await createNotification(owned[0].employer_user_id,"application_withdrawn","Candidatura cancelada",
+        "O candidato cancelou a candidatura para "+owned[0].payload.title,"/empresas");
+      return json(updated[0]);
+    }
+
     if (path === "notifications" && method === "GET") {
       const rows=await db().sql`select id,kind,title,message,link,read_at,created_at
         from user_notifications where user_id=${userId}::uuid order by created_at desc limit 100`;
@@ -264,6 +283,26 @@ export default async (req) => {
         returning id,status,created_at`;
       return json({...payload,id:rows[0].id,status:rows[0].status,createdAt:rows[0].created_at},201);
     }
+    if (path === "employer/jobs/status" && method === "POST") {
+      const value=await body(req);
+      if (!validText(value.id,36) || !/^[0-9a-f-]{36}$/i.test(value.id) || value.status!=="paused")
+        return json({error:"Ação inválida."},400);
+      const rows=await db().sql`update company_jobs cj set status='paused',updated_at=now()
+        from company_profiles cp where cj.company_id=cp.id and cp.user_id=${userId}::uuid
+          and cj.id=${value.id}::uuid and cj.status='published' returning cj.id`;
+      if (!rows.length) return json({error:"Somente vagas publicadas da sua empresa podem ser pausadas."},404);
+      return json({ok:true,status:"paused"});
+    }
+    if (path === "employer/jobs" && method === "DELETE") {
+      const id=url.searchParams.get("id");
+      if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return json({error:"ID da vaga inválido."},400);
+      const rows=await db().sql`delete from company_jobs cj using company_profiles cp
+        where cj.company_id=cp.id and cp.user_id=${userId}::uuid and cj.id=${id}::uuid
+          and cj.status<>'published' returning cj.id`;
+      if (!rows.length) return json({error:"Vaga não encontrada ou ainda publicada. Pause-a antes de removê-la."},409);
+      return json({ok:true});
+    }
+
     if (path === "employer/applications" && method === "GET") {
       const companies=await db().sql`select id,status from company_profiles where user_id=${userId}::uuid`;
       if (!companies.length || companies[0].status!=="verified") return json({error:"O acesso aos candidatos será liberado após a verificação da empresa."},403);
