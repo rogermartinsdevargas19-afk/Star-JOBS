@@ -82,7 +82,7 @@ O chat usa Supabase Auth com sessões anônimas, PostgreSQL com Row Level Securi
 6. Reinicie o Vite com `npm run dev`.
 7. No Netlify, adicione as mesmas duas variáveis em **Site configuration → Environment variables** e publique novamente.
 
-O componente cria uma sessão anônima para cada navegador, carrega as últimas 60 mensagens da sala e recebe novas mensagens via Realtime. Os usuários escolhem um apelido; o perfil completo não é enviado ao chat.
+O componente cria uma sessão anônima para cada navegador, carrega as últimas 60 mensagens da sala, mostra a quantidade de participantes online via Presence e recebe novas mensagens via Realtime. Os usuários escolhem um apelido; o perfil completo não é enviado ao chat.
 
 ### Salas disponíveis
 - Geral
