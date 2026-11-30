@@ -1,60 +1,106 @@
 # StartJobs
 
-Plataforma web responsiva e instalável (PWA) para apoiar jovens e pessoas em busca da primeira oportunidade profissional.
+Plataforma web responsiva para apoiar pessoas que procuram a primeira oportunidade profissional, com vagas, perfil, currículo, aprendizagem, candidaturas e área de empresas.
 
 ## Tecnologias
 - React 18 + Vite
-- Netlify Database (PostgreSQL) para dados persistentes
-- Netlify Functions para API privada do banco
-- Sessão anônima com cookie HttpOnly, assinatura HMAC e isolamento por usuário
-- localStorage como cache e alternativa temporária
-- jsPDF para exportação de currículo em PDF
+- Netlify Database (PostgreSQL)
+- Netlify Functions para a API privada
+- Sessão anônima por navegador, cookie HttpOnly e assinatura HMAC
+- jsPDF para exportação de currículo
 - Lucide React, Web App Manifest e Service Worker
 
 ## Banco de dados Netlify
 
-O projeto usa **Netlify Database**, PostgreSQL gerenciado pela própria Netlify. O navegador nunca recebe a URL nem as credenciais do banco: todas as consultas passam por netlify/functions/api.mjs.
+O navegador não recebe credenciais do PostgreSQL. As operações passam por netlify/functions/api.mjs.
 
-A estrutura é criada pela migration netlify/database/migrations/0001_startjobs_core.sql. Como @netlify/database está nas dependências, o Netlify pode provisionar o banco e aplicar as migrations durante o deploy. Também é possível criar manualmente em **Netlify → seu site → Data & Storage → Database → Create database**.
+As migrations são executadas em ordem:
+- netlify/database/migrations/0001_startjobs_core.sql — usuários, perfil, catálogo, rascunhos e chat.
+- netlify/database/migrations/0002_recruitment_notifications_security.sql — empresas, vagas submetidas à revisão, candidaturas reais, notificações e limites de requisição.
 
-### Dados cobertos
+### Dados persistidos
 
-| Área do site | Persistência |
+| Funcionalidade | Persistência |
 |---|---|
-| Perfil e cadastro inicial | Perfil do candidato em candidate_workspaces |
-| Catálogo de oportunidades | job_catalog, com as oportunidades demonstrativas do projeto |
-| Vagas salvas | candidate_workspaces.saved_jobs |
-| Candidaturas e histórico | candidate_workspaces.applications |
-| Start Academy | candidate_workspaces.academy_progress |
-| Dados do construtor de currículo | candidate_workspaces.resumes |
-| Rascunhos de empresas | employer_job_drafts, isolados por sessão |
-| Chat público | chat_messages, histórico de até 60 mensagens por sala |
-| Participantes online | chat_presence, com expiração por inatividade |
+| Perfil e consentimento | candidate_workspaces.profile |
+| Favoritos | candidate_workspaces.saved_jobs |
+| Histórico de demonstração | candidate_workspaces.applications |
+| Cursos concluídos | candidate_workspaces.academy_progress |
+| Currículo | candidate_workspaces.resumes |
+| Catálogo demonstrativo | job_catalog |
+| Cadastro empresarial | company_profiles |
+| Vagas enviadas por empresas | company_jobs |
+| Candidaturas a vagas aprovadas | job_applications |
+| Central de notificações | user_notifications |
+| Chat e presença | chat_messages e chat_presence |
+| Proteção contra excesso de requisições | api_rate_limits |
 
-O catálogo atual contém oportunidades demonstrativas, não vagas reais verificadas. A área de empresas salva rascunhos privados; não publica vagas no catálogo. As candidaturas e seus status continuam sendo registros do candidato, não atualizações enviadas por recrutadores.
+### Vagas e verificação
 
-### Segurança e identidade
+As 23 oportunidades que acompanham o projeto são **demonstrativas**. Elas não são anúncios reais confirmados e não recebem candidaturas.
 
-- A API cria uma identidade anônima por navegador e a mantém em cookie HttpOnly, Secure em produção e SameSite=Lax.
-- O identificador é assinado no servidor com HMAC. O navegador não pode escolher o ID de outro usuário nas rotas da API.
-- Dados de perfil, favoritos, candidaturas, progresso e currículo são separados por usuário.
-- Rascunhos de empresa, mensagens e presença são associados à sessão que os criou.
-- Não há mensagens privadas nem privilégios administrativos ou empresariais.
-- A identidade anônima não é uma conta recuperável: limpar cookies ou trocar de navegador pode perder o acesso aos dados. Cadastro com e-mail e recuperação de conta ainda precisam ser implementados.
-- Antes de uso público, adicione moderação, denúncia, rate limiting, CAPTCHA/anti-spam, retenção e monitoramento. Mantenha o chat público e sem contato privado entre desconhecidos.
+Empresas podem enviar cadastro e rascunhos de vagas. O cadastro começa como pending_verification. Uma vaga enviada por empresa ainda não verificada fica como draft; depois da verificação, novas vagas ficam como pending_review. Somente vagas com status published, pertencentes a empresa com status verified, aparecem como oportunidades candidáveis.
 
-### Configuração no painel Netlify
+**Não existe aprovação automática nem painel administrativo público.** A verificação deve ser feita por um responsável autorizado, depois de conferir a existência da empresa e a legitimidade da oportunidade. No momento, essa aprovação é operacional, pelo console protegido do banco:
 
-1. Abra o site no Netlify.
-2. Entre em **Data & Storage → Database** e crie o banco PostgreSQL, se ainda não existir.
-3. Em **Project configuration → Environment variables**, crie STARTJOBS_SESSION_SECRET com um valor aleatório forte de pelo menos 32 caracteres. Gere localmente, por exemplo com openssl rand -hex 32. Não coloque o valor em VITE_*, no GitHub ou no código.
-4. Garanta que a variável esteja disponível para Functions nos contextos que você utilizar.
-5. Faça um Deploy Preview da branch de desenvolvimento para validar. O Netlify Database cria uma branch isolada do banco para previews; produção só usa o banco principal.
-6. Após validar, o deploy de produção aplica as migrations no ciclo do Netlify.
+\`\`\`sql
+-- 1. Após validar a empresa por canais independentes:
+UPDATE company_profiles
+SET status = 'verified', updated_at = now()
+WHERE id = '<COMPANY_UUID>' AND status = 'pending_verification';
 
-**Importante:** o Netlify Database está disponível em planos baseados em créditos e o uso de computação/tráfego consome créditos. Confira os limites e o consumo no painel antes de ativar em produção.
+-- 2. Envie rascunhos para revisão:
+UPDATE company_jobs
+SET status = 'pending_review', updated_at = now()
+WHERE company_id = '<COMPANY_UUID>'::uuid AND status = 'draft';
 
-### Desenvolvimento local
+-- 3. Somente depois de revisar os dados da vaga:
+UPDATE company_jobs
+SET status = 'published',
+    expires_at = now() + interval '30 days',
+    updated_at = now()
+WHERE id = '<JOB_UUID>'::uuid
+  AND company_id = '<COMPANY_UUID>'::uuid
+  AND status = 'pending_review';
+\`\`\`
+
+Não execute esses comandos sem verificar a empresa e a vaga. Não dê acesso ao console do banco a recrutadores ou usuários comuns.
+
+### Candidaturas e notificações
+
+- O candidato só consegue se candidatar a vagas publicadas de empresas verificadas.
+- A API verifica perfil, consentimento, idade e contrato no servidor; não confia apenas nos filtros do navegador.
+- Para candidatos menores de 18 anos, o fluxo aceita apenas oportunidades de Jovem Aprendiz.
+- Cada candidato pode se candidatar uma vez à mesma vaga.
+- A empresa verificada pode visualizar candidatos apenas das suas vagas e atualizar etapas.
+- Mudanças de status geram notificações para o candidato; novas candidaturas notificam a empresa.
+- A central permite marcar notificações individualmente ou todas como lidas.
+
+### Segurança, privacidade e limites
+
+- Cookie de sessão HttpOnly, SameSite=Lax, Secure em produção e assinatura HMAC.
+- Verificação de origem em requisições que alteram dados.
+- Limites de requisição para candidaturas, mensagens, criação de vagas e atualizações.
+- Validação de campos, tamanho de requisições e autorização por proprietário no servidor.
+- Dados de candidatos não são expostos no catálogo público; o perfil é compartilhado com a empresa responsável somente após candidatura.
+- Exclusão remove perfil, candidaturas, notificações, cadastro empresarial, rascunhos e dados do chat associados à sessão.
+- A sessão atual é anônima e vinculada ao navegador. Não existe recuperação de conta, login por e-mail ou sincronização entre dispositivos. Perder cookies pode significar perder acesso aos dados.
+- Antes de abrir cadastro empresarial e candidaturas ao público, implemente autenticação recuperável e um processo de verificação administrativa com trilha de auditoria.
+- O chat é público, não possui mensagens privadas e ainda precisa de moderação humana, denúncia, bloqueio e controles anti-spam adicionais.
+
+**LGPD:** disponibilize aviso de privacidade completo, finalidade, base legal, retenção, contato do controlador e canal para solicitações dos titulares antes do uso público. O consentimento do formulário não substitui a revisão jurídica e operacional do tratamento de dados.
+
+## Configuração no Netlify
+
+1. Abra o projeto no Netlify e crie o PostgreSQL em **Data & Storage → Database → Create database**.
+2. Em **Project configuration → Environment variables**, configure STARTJOBS_SESSION_SECRET como variável server-side com pelo menos 32 caracteres aleatórios. Gere localmente, por exemplo: openssl rand -hex 32.
+3. Não use prefixo VITE_ para o segredo. Nunca o publique no GitHub.
+4. Use um Deploy Preview para validar migrations e funções antes de qualquer integração de produção.
+5. Confirme no painel que as migrations 0001 e 0002 foram aplicadas.
+
+Netlify Database consome créditos de acordo com o plano e uso. Confira limites e consumo no painel.
+
+## Desenvolvimento local
 
 Requisitos: Node.js 20.12.2 ou superior e npm.
 
@@ -63,40 +109,41 @@ npm install
 npx netlify dev
 \`\`\`
 
-O comando netlify dev integra as Functions e o ambiente local de desenvolvimento do Netlify Database. O Vite isolado (npm run dev) não executa a API de banco.
-
-Build e testes:
+O Vite isolado não executa as Netlify Functions nem a API do banco.
 
 \`\`\`bash
-npm run build
 npm test
+npm run build
+node --check netlify/functions/api.mjs
 \`\`\`
 
-## Funcionalidades disponíveis
-- Cadastro inicial em seis etapas e edição de perfil.
-- Catálogo com 23 oportunidades demonstrativas.
-- Busca e filtros por área, cidade/região, modalidade e salário mínimo.
-- Favoritos, candidaturas e histórico de etapas.
-- Start Academy, progresso e selo Candidato Preparado.
-- Construtor de currículo e exportação PDF em três modelos.
-- Área Empresas com criação, listagem e exclusão de rascunhos privados.
-- Chat público em seis salas, com atualização periódica, histórico e presença aproximada.
-- Exclusão dos dados associados à sessão e dos dados locais.
+## Funcionalidades da aplicação
+- Cadastro e edição de perfil em etapas.
+- Catálogo com oportunidades demonstrativas e oportunidades de empresas aprovadas.
+- Busca e filtros por área, cidade, modalidade, contrato e remuneração.
+- Favoritos e recomendações conforme perfil.
+- Candidaturas reais somente para vagas verificadas e aprovadas.
+- Acompanhamento de etapas e notificações.
+- Área empresarial com cadastro, envio de vagas para revisão e gestão de candidaturas após verificação.
+- Construtor de currículo com objetivo, experiência, cursos, habilidades, projetos, portfólio e idiomas; exportação em PDF em três modelos.
+- Start Academy com progresso.
+- Chat público em seis salas, com atualização periódica e presença aproximada.
+- Exclusão dos dados associados à sessão.
 
-## Limitações atuais
-- O status de candidatura é alterado pelo próprio candidato na interface de demonstração; não representa uma decisão real de recrutador.
-- As vagas existentes são demonstrativas; não foram verificadas com empresas.
-- Rascunhos não são publicados. Publicação exige contas empresariais verificadas, revisão e regras próprias.
-- O chat atualiza mensagens por consulta periódica (aproximadamente a cada 3 segundos), não por WebSocket.
-- O login é anônimo por navegador, sem recuperação de conta.
-- Arquivos PDF são gerados no dispositivo; o conteúdo do formulário do currículo é sincronizado, mas o arquivo PDF não é enviado ao servidor.
-- Dados antigos que estavam no Supabase ou apenas no navegador não são migrados automaticamente para o Netlify Database.
+## Limitações conhecidas
+- Não há integração automática com portais externos de emprego; o catálogo de empresas depende de cadastro e revisão manual.
+- As vagas demonstrativas não são oportunidades reais.
+- Não há painel administrativo para aprovar empresas e vagas; a aprovação é feita por operador autorizado no banco.
+- A identidade de usuário é anônima, sem recuperação de conta. Autenticação permanente deve ser implementada antes de operação pública.
+- O chat usa polling de aproximadamente 3 segundos, não WebSocket.
+- O PDF é gerado no dispositivo; os campos do currículo são persistidos, mas o arquivo não é enviado ao servidor.
+- Dados antigos do Supabase ou apenas do navegador não são migrados automaticamente.
 
 ## Netlify
-A configuração de build está em netlify.toml:
-- Build command: npm run build
-- Publish directory: dist
+A configuração está em netlify.toml:
+- Build: npm run build
+- Publish: dist
 - Functions: netlify/functions
 - API: /api/*
 
-A branch main continua sendo a branch de produção. O trabalho de banco deve ser validado em preview antes de qualquer integração ou publicação de produção.
+A branch main continua sendo a branch de produção. Não faça merge nem deploy de produção sem autorização explícita.
