@@ -164,6 +164,11 @@ function App() {
     try { await apiRequest('notifications/read',{method:'POST',body:JSON.stringify({all:true})});setNotifications(old=>old.map(n=>({...n,read_at:n.read_at||new Date().toISOString()}))); }
     catch(error) { setActionNotice(error.message||'Não foi possível atualizar as notificações.'); }
   }
+  useEffect(() => {
+    if (!databaseLoaded) return undefined;
+    const timer=setInterval(()=>{apiRequest('notifications').then(setNotifications).catch(()=>{});},30000);
+    return ()=>clearInterval(timer);
+  },[databaseLoaded]);
   function updateApplicationStatus(id,status) {
     setApplications(prev => prev.map(item => item.id!==id ? item : ({...item,status,history:[...(item.history||[{status:item.status,at:new Date().toISOString()}]),{status,at:new Date().toISOString()}]})));
   }
