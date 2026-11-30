@@ -53,21 +53,34 @@ function ageFromDate(date) {
   if (month < 0 || (month === 0 && today.getDate() < born.getDate())) age--;
   return age >= 0 && age <= 110 ? String(age) : '';
 }
-function getAge(profile) { return Number(profile.age || ageFromDate(profile.birthDate) || 0); }
-function compatibility(job, profile) {
-  let score = 48;
-  const age = getAge(profile);
-  if (age >= job.ageMin && age <= job.ageMax) score += 20;
-  if (profile.interests?.some(i => job.interests.includes(i))) score += 18;
-  if (profile.city && job.city.toLowerCase().includes(profile.city.toLowerCase())) score += 8;
-  if (profile.availability?.some(a => job.schedule.includes(a))) score += 6;
-  return Math.min(score, 99);
-}
+function getAge(profile) { return Number(ageFromDate(profile?.birthDate) || 0); }
 function isEligible(job, profile) {
   const age = getAge(profile);
-  if (!age) return true;
+  if (!age || age < 14) return false;
   if (age < 18) return job.type === 'Jovem Aprendiz' && age >= 14 && age <= 24;
-  return age >= job.ageMin && age <= job.ageMax;
+  if (age < job.ageMin || age > job.ageMax) return false;
+  const educationIndex = EDUCATION.indexOf(profile?.education);
+  if (educationIndex >= 0 && educationIndex < job.education) return false;
+  if (job.mode === 'Presencial' && profile?.onsite === 'Não') return false;
+  if (job.mode === 'Remoto' && profile?.remote === 'Não') return false;
+  if (job.mode === 'Híbrido' && profile?.onsite === 'Não' && profile?.remote === 'Não') return false;
+  if (profile?.city && profile?.otherRegion === 'Não' && job.mode !== 'Remoto' &&
+      !job.city.toLowerCase().includes(profile.city.toLowerCase())) return false;
+  return true;
+}
+function compatibility(job, profile) {
+  let score = 35;
+  const age = getAge(profile);
+  if (age >= job.ageMin && age <= job.ageMax) score += 20;
+  if (profile?.interests?.some(i => job.interests.includes(i))) score += 20;
+  if (profile?.city && job.city.toLowerCase().includes(profile.city.toLowerCase())) score += 10;
+  if (profile?.availability?.some(a => job.schedule.includes(a))) score += 10;
+  const educationIndex = EDUCATION.indexOf(profile?.education);
+  if (educationIndex >= job.education) score += 10;
+  if ((job.mode === 'Remoto' && profile?.remote === 'Sim') ||
+      (job.mode === 'Presencial' && profile?.onsite === 'Sim') ||
+      (job.mode === 'Híbrido' && (profile?.onsite === 'Sim' || profile?.remote === 'Sim'))) score += 5;
+  return Math.min(score, 99);
 }
 function safeRead(key, fallback) {
   try { const value = localStorage.getItem(key); return value ? JSON.parse(value) : fallback; }
@@ -200,7 +213,7 @@ function OnboardingModal({initial,editing,onClose,onSave}) {
   const field=(label,key,placeholder='',type='text')=><label className="field"><span>{label}</span><input type={type} value={data[key]||''} placeholder={placeholder} onChange={e=>change(key,e.target.value)}/></label>;
   const choices=(key,values)=><div className="choice-grid">{values.map(v=><button type="button" key={v} className={data[key].includes(v)?'choice selected':'choice'} onClick={()=>toggle(key,v)}>{data[key].includes(v)&&<Check size={14}/>}{v}</button>)}</div>;
   return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="onboard-title"><div className="onboard-modal"><div className="modal-head"><div className="modal-brand"><span className="brand-mark"><Sparkles size={16}/></span> StartJobs</div><button className="close-modal" onClick={onClose} aria-label="Fechar" disabled={!editing&&!initial.fullName}><X size={20}/></button></div><div className="onboard-content"><div className="onboard-welcome"><span className="eyebrow blue">{editing?'SEU PERFIL':'VAMOS COMEÇAR?'}</span><h2 id="onboard-title">{editing?'Atualize suas informações':'Vamos encontrar uma vaga com a sua cara!'}</h2><p>{editing?'Você pode atualizar seus dados sempre que precisar.':'Conte um pouquinho sobre você. São só algumas etapas e isso ajuda a encontrar oportunidades compatíveis.'}</p></div><div className="stepper">{steps.map((s,i)=><div key={s} className={'stepper-item '+(i===step?'current':i<step?'passed':'')}><span>{i<step?<Check size={12}/>:i+1}</span><small>{s}</small></div>)}</div><div className="step-progress"><i style={{width:((step+1)/6*100)+'%'}}/></div>
-    {step===0&&<div className="form-step"><h3>Primeiro, como podemos te chamar?</h3><div className="form-grid">{field('Nome completo *','fullName','Seu nome e sobrenome')}{field('Data de nascimento *','birthDate','','date')}{field('Idade','age','Calculada pela data','number')}{field('Cidade *','city','Ex.: Porto Alegre') }<label className="field"><span>Estado</span><select value={data.state} onChange={e=>change('state',e.target.value)}>{['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'].map(s=><option key={s}>{s}</option>)}</select></label>{field('Bairro','neighborhood','Seu bairro')}{field('Telefone ou WhatsApp *','phone','(00) 00000-0000','tel')}{field('E-mail *','email','voce@email.com','email')}</div></div>}
+    {step===0&&<div className="form-step"><h3>Primeiro, como podemos te chamar?</h3><div className="form-grid">{field('Nome completo *','fullName','Seu nome e sobrenome')}{field('Data de nascimento *','birthDate','','date')}<label className="field"><span>Idade</span><input type="number" value={age || ''} readOnly aria-readonly="true" placeholder="Calculada pela data de nascimento"/></label>{field('Cidade *','city','Ex.: Porto Alegre') }<label className="field"><span>Estado</span><select value={data.state} onChange={e=>change('state',e.target.value)}>{['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'].map(s=><option key={s}>{s}</option>)}</select></label>{field('Bairro','neighborhood','Seu bairro')}{field('Telefone ou WhatsApp *','phone','(00) 00000-0000','tel')}{field('E-mail *','email','voce@email.com','email')}</div></div>}
     {step===1&&<div className="form-step"><h3>Queremos entender seu momento profissional.</h3><div className="question"><strong>Você está procurando seu primeiro emprego?</strong><RadioChoices value={data.firstJob} onChange={v=>change('firstJob',v)} options={['Sim','Não']}/></div><div className="question"><strong>Já teve alguma experiência profissional?</strong><RadioChoices value={data.experience} onChange={v=>change('experience',v)} options={['Sim','Não']}/></div><div className="question"><strong>Está trabalhando atualmente?</strong><RadioChoices value={data.working} onChange={v=>change('working',v)} options={['Sim','Não']}/></div><div className="question"><strong>Que tipo de oportunidade procura?</strong><RadioChoices value={data.workType} onChange={v=>change('workType',v)} options={['Temporário','Meio período','Período integral']}/></div></div>}
     {step===2&&<div className="form-step"><h3>Qual é sua formação escolar?</h3><p className="step-hint">Escolha a opção que melhor representa sua escolaridade atual.</p><div className="education-options">{EDUCATION.map(e=><button key={e} className={data.education===e?'education-option selected':'education-option'} onClick={()=>change('education',e)}><GraduationCap size={18}/>{e}{data.education===e&&<CheckCircle2 size={17}/>}</button>)}</div></div>}
     {step===3&&<div className="form-step"><h3>O que desperta seu interesse?</h3><p className="step-hint">Você pode escolher mais de uma área.</p>{choices('interests',INTERESTS)}</div>}
