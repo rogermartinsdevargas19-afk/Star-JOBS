@@ -53,7 +53,7 @@ function App() {
   const [tab, setTab] = useState('Vagas');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('Todas');
-  const [saved, setSaved] = useState([]);
+  const [saved, setSaved] = useState(() => safeRead('startjobs.saved.v1', []));
   const [applications, setApplications] = useState(() => safeRead(APPLICATIONS_KEY, []));
   const [completed, setCompleted] = useState(() => safeRead(COMPLETED_KEY, []));
   const [modalOpen, setModalOpen] = useState(() => !safeRead(PROFILE_KEY, null));
@@ -63,6 +63,7 @@ function App() {
   const [resume, setResume] = useState({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', objective:'' });
 
   useEffect(() => { if (profile) localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }, [profile]);
+  useEffect(() => { localStorage.setItem('startjobs.saved.v1', JSON.stringify(saved)); }, [saved]);
   useEffect(() => { localStorage.setItem(APPLICATIONS_KEY, JSON.stringify(applications)); }, [applications]);
   useEffect(() => { localStorage.setItem(COMPLETED_KEY, JSON.stringify(completed)); }, [completed]);
 
@@ -71,12 +72,13 @@ function App() {
     const text = [job.title,job.company,job.city,job.type,...job.interests].join(' ').toLowerCase();
     const matchesText = text.includes(query.toLowerCase());
     const matchesFilter = filter === 'Todas' ||
+      (filter === 'Salvas' && saved.includes(job.id)) ||
       (filter === 'Remoto' && job.mode === 'Remoto') ||
       (filter === 'Jovem Aprendiz' && job.type === 'Jovem Aprendiz') ||
       (filter === 'Estágio' && job.type === 'Estágio') ||
       (filter === 'Sem experiência' && job.tags.some(t => /sem experiência|não exige experiência/i.test(t)));
     return matchesText && matchesFilter;
-  }).sort((a,b) => compatibility(b,profile || emptyProfile)-compatibility(a,profile || emptyProfile)), [eligibleJobs,query,filter,profile]);
+  }).sort((a,b) => compatibility(b,profile || emptyProfile)-compatibility(a,profile || emptyProfile)), [eligibleJobs,query,filter,profile,saved]);
 
   function apply(job) {
     if (applications.some(a => a.jobId === job.id)) return;
@@ -123,7 +125,7 @@ function App() {
           <div className="hero-art"><div className="art-orbit orbit-one"></div><div className="art-orbit orbit-two"></div><div className="art-card"><div className="art-check"><Check size={22}/></div><strong>Novas possibilidades</strong><span>Uma oportunidade de cada vez.</span><div className="art-progress"><i/></div><small>Seu caminho está começando</small></div><div className="floating-star"><Star size={18} fill="currentColor"/></div></div>
         </div>
         <div className="section-heading"><div><span className="eyebrow blue">OPORTUNIDADES PARA VOCÊ</span><h2>Encontre sua próxima oportunidade</h2><p>{profile?.fullName ? 'Vagas selecionadas com base no seu perfil.' : 'Explore oportunidades de entrada e encontre seu caminho.'}</p></div><span className="demo-label"><CircleDot size={13}/> Vagas demonstrativas</span></div>
-        <div className="search-panel"><div className="search-input"><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cargo, empresa ou palavra-chave" aria-label="Buscar vagas"/></div><div className="filter-row">{['Todas','Remoto','Jovem Aprendiz','Estágio','Sem experiência'].map(f=><button key={f} className={filter===f?'filter-chip selected':'filter-chip'} onClick={()=>setFilter(f)}>{f}</button>)}</div></div>
+        <div className="search-panel"><div className="search-input"><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cargo, empresa ou palavra-chave" aria-label="Buscar vagas"/></div><div className="filter-row">{['Todas','Salvas','Remoto','Jovem Aprendiz','Estágio','Sem experiência'].map(f=><button key={f} className={filter===f?'filter-chip selected':'filter-chip'} onClick={()=>setFilter(f)}>{f}</button>)}</div></div>
         <div className="jobs-layout"><div className="job-list">{visibleJobs.map(job=><JobCard key={job.id} job={job} match={compatibility(job,profile||emptyProfile)} saved={saved.includes(job.id)} applied={applications.some(a=>a.jobId===job.id)} onSave={()=>setSaved(s=>s.includes(job.id)?s.filter(x=>x!==job.id):[...s,job.id])} onApply={()=>apply(job)}/>)}
           {!visibleJobs.length && <div className="empty-state"><Search size={30}/><h3>Nenhuma vaga encontrada</h3><p>Tente mudar os filtros ou usar outros termos de busca.</p><button className="secondary-btn" onClick={()=>{setFilter('Todas');setQuery('')}}>Limpar filtros</button></div>}
         </div><aside className="side-column"><div className="side-card profile-progress"><div className="side-card-title"><h3>Seu perfil</h3><span className="tiny-icon"><Target size={17}/></span></div><div className="progress-ring"><strong>{profile?.fullName? '75':'25'}%</strong></div><p>{profile?.fullName?'Você está no caminho certo!':'Complete seu perfil para receber recomendações melhores.'}</p><button className="text-action" onClick={()=>{setEditing(true);setModalOpen(true)}}> {profile?.fullName?'Editar perfil':'Começar agora'} <ArrowRight size={15}/></button></div><div className="side-card tip-card"><div className="tip-icon"><Lightbulb size={19}/></div><span className="eyebrow blue">DICA DE CARREIRA</span><h3>Você não precisa ter experiência para começar.</h3><p>Projetos pessoais, cursos e vontade de aprender também contam no seu currículo.</p><button className="text-action" onClick={()=>setTab('Aprender')}>Explorar dicas <ArrowRight size={15}/></button></div><div className="trust-note"><ShieldCheck size={18}/><span>Seus dados são seus. Você controla suas informações e pode excluí-las quando quiser.</span></div></aside></div>
