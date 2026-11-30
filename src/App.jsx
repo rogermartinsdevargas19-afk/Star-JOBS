@@ -86,7 +86,7 @@ function App() {
         if (Array.isArray(data.applications)) setApplications(data.applications);
         if (Array.isArray(data.completedCourses)) setCompleted(data.completedCourses);
         if (Array.isArray(data.resumes) && data.resumes[0]) setResume(data.resumes[0]);
-        setModalOpen(!(data.profile || profile));
+        setModalOpen(!(data.profile || legacyProfile));
         try {
           const [jobsFromDatabase, realApps, notices] = await Promise.all([apiRequest('jobs'),apiRequest('applications'),apiRequest('notifications')]);
           if (active && Array.isArray(jobsFromDatabase) && jobsFromDatabase.length) setJobCatalog(jobsFromDatabase);
