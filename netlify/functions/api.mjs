@@ -221,6 +221,7 @@ export default async (req) => {
       if (![["companyName",120],["contactName",100],["contactEmail",254],["city",100]].every(([key,max])=>validText(value[key],max,2)))
         return json({error:"Preencha os dados empresariais obrigatórios."},400);
       if (!/^\S+@\S+\.\S+$/.test(value.contactEmail)) return json({error:"E-mail de contato inválido."},400);
+      if (value.website) { try { const site=new URL(value.website); if (site.protocol!=="https:") throw new Error(); } catch { return json({error:"Informe um endereço de site válido com HTTPS."},400); } }
       const rows=await db().sql`insert into company_profiles
         (user_id,company_name,contact_name,contact_email,website,city,description)
         values (${userId}::uuid,${value.companyName.trim()},${value.contactName.trim()},${value.contactEmail.trim().toLowerCase()},
