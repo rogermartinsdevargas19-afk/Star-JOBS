@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import ChatPage from './ChatPage.jsx';
 import { jsPDF } from 'jspdf';
 import { EDUCATION, ageFromDate, getAge, compatibility, isEligible } from './jobMatching.js';
 import {
