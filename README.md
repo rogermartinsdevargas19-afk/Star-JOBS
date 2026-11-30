@@ -4,13 +4,12 @@ Plataforma web responsiva e instalável (PWA) para apoiar jovens e pessoas em bu
 
 ## Tecnologias
 - React 18 + Vite
-- CSS responsivo
-- localStorage para persistência local do perfil, candidaturas e progresso da Start Academy
+- Supabase Auth, PostgreSQL com Row Level Security (RLS) e Realtime
+- localStorage como cache/alternativa local para recursos ainda não sincronizados
 - jsPDF para exportação do currículo em PDF
-- Supabase Auth anônimo, Postgres com RLS e Supabase Realtime para o bate-papo público
 - Lucide React para ícones
-- Web App Manifest + Service Worker para instalação e experiência offline básica
-- Netlify para build e hospedagem do front-end
+- Web App Manifest + Service Worker para experiência instalável
+- Netlify para hospedagem do front-end
 
 ## Executar localmente
 Requisitos: Node.js 20 ou superior e npm.
@@ -20,108 +19,83 @@ npm install
 npm run dev
 ```
 
-Gerar e testar o build de produção:
+Gerar build e executar testes:
 
 ```bash
 npm run build
-npm run preview
-```
-
-Executar testes:
-
-```bash
 npm test
 ```
 
-## Publicar no Netlify
+## Configuração do Supabase
 
-A configuração já está no arquivo `netlify.toml`:
+O projeto utiliza o mesmo projeto Supabase para o banco PostgreSQL e o bate-papo em tempo real.
 
-- **Build command:** `npm run build`
-- **Publish directory:** `dist`
-- **Node.js:** 20
-- Redirecionamento de SPA para `index.html`, para evitar 404 em acessos diretos.
-- Cabeçalhos de segurança e políticas de cache para assets e Service Worker.
-
-Passos para publicar:
-
-1. Entre no Netlify e escolha **Add new site → Import an existing project**.
-2. Conecte o GitHub e selecione `rogermartinsdevargas19-afk/Star-JOBS`.
-3. Selecione a branch `feat/startjobs-app` para publicar a versão que contém estas alterações (ou use `main` depois que o PR for revisado e mesclado).
-4. Confirme os comandos detectados: `npm run build` e diretório `dist`.
-5. Clique em **Deploy**. O Netlify instalará as dependências e executará o build.
-
-Para ativar o bate-papo, configure as variáveis de ambiente descritas na seção **Bate-papo em tempo real** abaixo. Nunca adicione chaves privadas ou service-role ao repositório.
-
-## Funcionalidades disponíveis
-- Cadastro inicial em seis etapas, edição de perfil e opção de pular.
-- Catálogo com 23 oportunidades demonstrativas em áreas como administração, atendimento, comércio, logística, marketing, produção, serviços e tecnologia; filtros por área, modalidade e tipo de contrato.
-- Aba Bate-papo com salas públicas por assunto, histórico recente e mensagens em tempo real (requer configuração do Supabase).
-- Bloqueio de vagas incompatíveis com a idade informada; para menores de 18 anos, somente vagas classificadas como Jovem Aprendiz.
-- Vagas salvas, persistidas no navegador.
-- Candidaturas e linha do tempo armazenadas localmente.
-- Start Academy com conteúdos e selo Candidato Preparado.
-- Perfil e construtor de currículo com exportação em PDF.
-- Exclusão dos dados locais.
-- Aplicação instalável em navegadores compatíveis e shell offline básico.
-
-
-## Bate-papo em tempo real (Supabase)
-
-O chat usa Supabase Auth com sessões anônimas, PostgreSQL com Row Level Security (RLS) e Supabase Realtime. As salas são públicas; não há mensagens privadas.
-
-### Configuração necessária
-
-1. Crie um projeto no [Supabase](https://supabase.com/).
-2. No painel do Supabase, abra **Authentication → Providers → Anonymous** e habilite o login anônimo. Para produção, configure proteção contra abuso/CAPTCHA.
-3. Abra **SQL Editor**, execute todo o conteúdo de `supabase/schema.sql`.
-4. Em **Project Settings → API**, copie a Project URL e a chave pública **anon/publishable**. Nunca use a chave `service_role` no navegador.
-5. Na raiz do projeto, copie `.env.example` para `.env` e preencha:
+1. Crie ou abra seu projeto no [Supabase](https://supabase.com/).
+2. Em **Authentication → Providers → Anonymous**, habilite o login anônimo. Ele é usado para identificar cada navegador e aplicar as políticas RLS. Para produção, configure CAPTCHA/anti-abuso.
+3. Abra **SQL Editor** e execute todo o arquivo `supabase/schema.sql`. O script cria as tabelas e políticas de segurança, preservando a tabela do chat.
+4. Em **Project Settings → API**, copie a Project URL e a chave pública **anon/publishable**.
+5. Configure na raiz do projeto (arquivo `.env`, não versionado):
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
-6. Reinicie o Vite com `npm run dev`.
-7. No Netlify, adicione as mesmas duas variáveis em **Site configuration → Environment variables** e publique novamente.
+6. Reinicie o Vite. No Netlify, cadastre as mesmas variáveis em **Site configuration → Environment variables** e faça uma nova implantação.
 
-O componente cria uma sessão anônima para cada navegador, carrega as últimas 60 mensagens da sala, mostra a quantidade de participantes online via Presence e recebe novas mensagens via Realtime. A presença é exibida por sala e pode variar conforme a conexão dos navegadores. Os usuários escolhem um apelido; o perfil completo não é enviado ao chat.
+**Nunca** coloque a chave `service_role` no navegador, em arquivos versionados ou no Netlify como variável `VITE_*`.
 
-### Salas disponíveis
-- Geral
-- Primeiro emprego
-- Administrativo
-- Atendimento e vendas
-- Tecnologia
-- Logística e produção
+### Tabelas criadas
 
-### Segurança e limites
-- RLS exige sessão autenticada e impede enviar mensagens em nome de outro ID de usuário.
+| Tabela | Finalidade | Acesso |
+|---|---|---|
+| `chat_messages` | Mensagens das salas públicas | Usuários autenticados podem ler; remetente só pode inserir com seu próprio ID |
+| `candidate_profiles` | Estrutura para perfil do candidato | Somente o próprio usuário |
+| `candidate_applications` | Candidaturas e histórico | Somente o próprio usuário |
+| `employer_job_drafts` | Rascunhos de oportunidades criados na área Empresas | Somente o criador |
+| `academy_progress` | Progresso dos conteúdos | Somente o próprio usuário |
+
+Todas as tabelas pessoais usam Row Level Security (RLS). O banco não concede privilégios administrativos ou de empresa verificada a usuários anônimos.
+
+### Área de empresas
+
+A aba **Empresas** salva os rascunhos na tabela `employer_job_drafts` quando o Supabase está configurado. Cada sessão consegue consultar e excluir somente os próprios rascunhos. Sem conexão com o banco, a interface usa armazenamento local como alternativa.
+
+Os rascunhos **não são publicados como vagas**. Para permitir publicação pública, será necessário criar autenticação empresarial, verificação de empresa, associação de usuários a empresas e políticas específicas no servidor. Não habilite publicação com login anônimo.
+
+### Bate-papo em tempo real
+
+O chat usa sessões anônimas, PostgreSQL com RLS e Supabase Realtime. As salas são públicas; não há mensagens privadas.
+
+Salas disponíveis: Geral, Primeiro emprego, Administrativo, Atendimento e vendas, Tecnologia, Logística e produção.
+
+- Histórico recente limitado a 60 mensagens por sala.
 - Mensagens limitadas a 500 caracteres e apelidos a 24 caracteres.
-- As salas são públicas e o histórico é visível aos participantes autenticados.
-- Não existe chat privado, upload de arquivos, bloqueio de usuários ou painel de moderação nesta versão.
-- Antes de abrir para o público, implemente moderação, denúncia, rate limiting no servidor, CAPTCHA/anti-spam, política de retenção e fluxo de suporte. Não trate o chat como canal para compartilhar dados pessoais.
-- Para usuários menores de idade, mantenha as salas públicas e supervisione a comunidade; não habilite contato privado entre desconhecidos.
+- A presença mostra participantes conectados por sala.
+- O perfil completo não é enviado ao chat.
+- Antes de abrir ao público, implemente moderação, denúncia, rate limiting, CAPTCHA/anti-spam e política de retenção. Para menores de idade, mantenha salas públicas e não habilite contato privado entre desconhecidos.
 
-Sem as variáveis do Supabase e a execução do SQL, a aba mostra a interface e instruções, mas não conecta pessoas em tempo real.
+## Funcionalidades disponíveis
+- Cadastro inicial em seis etapas e edição de perfil.
+- Catálogo com 23 oportunidades demonstrativas; não são vagas reais verificadas.
+- Filtros por área, cidade/região, modalidade e salário mínimo.
+- Vagas salvas no navegador.
+- Candidaturas e histórico ainda mantidos localmente nesta versão.
+- Start Academy com conteúdos e selo Candidato Preparado.
+- Construtor de currículo com exportação PDF em três modelos.
+- Área Empresas com rascunhos persistidos no Supabase.
+- Chat público em tempo real, quando configurado.
+- Exclusão dos dados locais.
 
-## Limitações importantes antes de produção
-Este repositório contém uma aplicação front-end funcional para demonstração, não uma plataforma de recrutamento em produção.
+## Privacidade, identidade e limitações
 
-- As 23 oportunidades atuais são dados fictícios para demonstração. Não representam vagas abertas ou empresas contratantes reais.
-- O botão de candidatura registra uma simulação local no navegador; nenhuma candidatura é enviada a empregadores.
-- Perfil, candidaturas e progresso ficam no armazenamento local do dispositivo. O perfil, candidaturas e progresso da plataforma continuam locais; o bate-papo é a única funcionalidade que usa Supabase quando configurado.
-- O modo offline mantém o shell da aplicação disponível quando o navegador já armazenou os recursos; não fornece novas vagas nem sincroniza ações offline.
-- Para operação real, será necessário integrar backend/API, autenticação segura, banco de dados, moderação e fontes verificadas de oportunidades, fluxo de candidatura, recuperação de conta, controles de acesso, monitoramento e revisão jurídica de privacidade e proteção de menores.
+O login anônimo cria uma identidade vinculada à sessão do navegador. Isso não equivale a uma conta recuperável: limpar os dados do navegador ou trocar de dispositivo pode fazer o usuário perder o acesso àquela identidade e aos rascunhos associados. Para sincronização entre dispositivos, será necessário implementar cadastro e recuperação de conta.
 
-Não publique credenciais, dados pessoais reais ou chaves privadas no repositório. Não use os dados demonstrativos como se fossem oportunidades reais.
+O esquema já prepara tabelas protegidas para perfis, candidaturas e progresso, mas a interface de candidato ainda mantém esses dados no navegador nesta etapa. Não considere os dados demonstrativos como oportunidades abertas, nem as mudanças locais de status como atualizações enviadas por recrutadores.
 
+Antes de produção, ainda são necessários: autenticação recuperável, integração completa do fluxo de candidato, cadastro empresarial verificado, publicação e revisão de vagas, recebimento seguro de currículos, moderação, monitoramento, política de retenção e revisão jurídica de privacidade e proteção de menores.
 
-## Recursos adicionados nesta evolução (modo demonstração)
+## Publicar no Netlify
 
-- **Painel de candidaturas:** permite atualizar localmente a etapa de cada candidatura e registra o histórico de alterações no navegador. Não representa movimentações enviadas por uma empresa.
-- **Busca avançada:** acrescenta filtros por cidade/região e modalidade, mantendo a ordenação por compatibilidade do perfil.
-- **Currículo:** oferece três estilos de PDF (clássico, moderno e minimalista), além dos campos para cursos, habilidades, objetivo e projetos.
-- **Área de empresas:** permite montar e excluir rascunhos de oportunidades no navegador. Não publica anúncios, não cria contas empresariais e não recebe candidaturas.
-- **Privacidade:** mensagens privadas e contato direto entre desconhecidos não foram habilitados nesta etapa, especialmente porque a plataforma atende pessoas menores de idade. O chat segue público e com avisos de segurança.
+A configuração está em `netlify.toml`:
+- Build command: `npm run build`
+- Publish directory: `dist`
+- Node.js: 20
 
-### O que ainda exige backend e validação antes de produção
-
-Contas verificadas de empresas, publicação pública de vagas, recebimento de currículos, sincronização de candidaturas entre dispositivos, notificações reais, mensagens privadas seguras, moderação/denúncia/bloqueio e painel administrativo protegido por permissões de servidor. Não conceda funções administrativas pelo front-end nem trate rascunhos demonstrativos como vagas publicadas.
+Conecte o repositório GitHub e configure a branch de produção conforme o fluxo de release do projeto. As variáveis do Supabase devem estar cadastradas no ambiente de produção. Alterações de banco devem ser aplicadas pelo SQL Editor do Supabase antes de liberar recursos dependentes delas.
