@@ -216,9 +216,9 @@ button:disabled{cursor:not-allowed;opacity:.72}
 .chat-launcher:hover{transform:translateY(-2px);box-shadow:0 14px 34px #153d805c}
 .chat-launcher.is-open{background:#1d3f75}
 .chat-widget{
-  position:fixed;right:26px;bottom:88px;z-index:79;
+  position:fixed;right:26px;bottom:128px;z-index:79;
   display:flex;flex-direction:column;width:min(760px,calc(100vw - 52px));
-  height:min(700px,calc(100vh - 125px));min-height:420px;
+  height:min(700px,calc(100vh - 165px));min-height:420px;
   overflow:hidden;background:#fff;border:1px solid #dfe7f1;border-radius:18px;
   box-shadow:0 22px 70px #102d5633
 }
@@ -252,7 +252,7 @@ button:disabled{cursor:not-allowed;opacity:.72}
 .chat-widget .chat-compose-foot{font-size:8px}
 @media(max-width:620px){
   .chat-launcher{right:15px;bottom:15px;padding:13px 16px}
-  .chat-widget{right:8px;bottom:72px;width:calc(100vw - 16px);height:min(680px,calc(100vh - 90px));min-height:390px;border-radius:15px}
+  .chat-widget{right:8px;bottom:112px;width:calc(100vw - 16px);height:min(680px,calc(100vh - 130px));min-height:min(390px,calc(100vh - 150px));border-radius:15px}
   .chat-widget .chat-page{padding:9px}
   .chat-widget .chat-layout{grid-template-columns:1fr;gap:7px}
   .chat-widget .chat-sidebar{display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding:8px}
