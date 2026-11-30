@@ -161,3 +161,41 @@ button:disabled{cursor:not-allowed;opacity:.72}
 .employer-job-card small{color:#2563eb}
 .employer-feedback{margin:0;color:#52647e;font-size:10px}
 @media(max-width:720px){.advanced-search,.employer-grid{grid-template-columns:1fr}.application-status-control{align-items:flex-start;flex-direction:column}.employer-job-card{flex-direction:column}}
+
+
+/* Recruitment, notifications and account safety */
+.notification-trigger{position:relative;display:grid;place-items:center;width:36px;height:36px;border:1px solid #e3eaf3;border-radius:10px;background:#fff;color:#365477;cursor:pointer}
+.notification-trigger i{position:absolute;right:-5px;top:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:20px;background:#dc3854;color:#fff;font-size:9px;font-style:normal;font-weight:800;display:grid;place-items:center}
+.employer-trust-banner{display:flex;gap:12px;align-items:flex-start;padding:15px 17px;margin:14px 0;background:#edf7ff;border:1px solid #d8eafa;border-radius:13px;color:#28527c}
+.employer-trust-banner>svg{flex-shrink:0;margin-top:2px}
+.employer-trust-banner strong{font-size:13px}
+.employer-trust-banner p{margin:5px 0 0;font-size:11px;line-height:1.6;color:#58718d}
+.employer-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.employer-tabs button{display:flex;align-items:center;gap:7px;padding:10px 13px;border:1px solid #e3eaf3;border-radius:9px;background:#fff;color:#58708c;font-size:11px;font-weight:700;cursor:pointer}
+.employer-tabs button.active{background:#eaf1ff;border-color:#bfd2ff;color:#2458aa}
+.employer-status-card{padding:22px;background:#fff;border:1px solid #e5ebf3;border-radius:14px}
+.verification-state{display:flex;align-items:center;gap:9px;margin:17px 0 10px;font-size:15px}
+.verification-state.pending{color:#a36b13}
+.verification-state.verified{color:#16845b}
+.employer-status-card p,.employer-status-card li{color:#718096;font-size:11px;line-height:1.7}
+.employer-status-card ul{padding-left:18px;margin-top:15px}
+.employer-applicant-card{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:15px;padding:17px 0;border-top:1px solid #edf1f6}
+.employer-applicant-card h3{margin:7px 0 4px;color:#29466e;font-size:14px}
+.employer-applicant-card p,.employer-applicant-card small{display:block;margin:4px 0;color:#718096;font-size:11px}
+.employer-applicant-card .field{align-self:center}
+.notifications-panel{padding:18px;background:#fff;border:1px solid #e5ebf3;border-radius:14px}
+.notifications-panel>.side-card-title{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid #edf1f6}
+.notifications-panel h2{display:flex;align-items:center;gap:8px;margin:0;color:#1b355d;font-size:15px}
+.notification-item{width:100%;display:flex;align-items:flex-start;gap:12px;padding:15px 5px;border:0;border-bottom:1px solid #edf1f6;background:#fff;text-align:left;cursor:pointer}
+.notification-item:last-child{border-bottom:0}
+.notification-item.unread{background:#f7faff}
+.notification-icon{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;border-radius:10px;background:#eaf1ff;color:#2563eb}
+.notification-copy{display:grid;gap:4px;flex:1;min-width:0}
+.notification-copy strong{font-size:12px;color:#29466e}
+.notification-copy>span{font-size:11px;line-height:1.5;color:#60748d}
+.notification-copy small{font-size:10px;color:#94a3b8}
+.notification-item>i{width:8px;height:8px;flex-shrink:0;margin-top:6px;border-radius:50%;background:#2563eb}
+.demo-job-note{display:block;margin-top:8px;color:#9a6c27;font-size:10px}
+.job-company>span{display:flex;align-items:center;gap:4px}
+.job-company>span svg{color:#16845b}
+@media(max-width:720px){.employer-applicant-card{grid-template-columns:1fr}.notification-trigger{width:34px;height:34px}.notifications-panel{padding:13px}}
