@@ -69,8 +69,6 @@ function App() {
     (async () => {
       try {
         const data = await apiRequest('data');
-        const jobsFromDatabase = await apiRequest('jobs');
-        if (Array.isArray(jobsFromDatabase) && jobsFromDatabase.length) setJobCatalog(jobsFromDatabase);
         if (!active) return;
         if (data.profile) setProfile(data.profile);
         if (Array.isArray(data.savedJobs)) setSaved(data.savedJobs);
@@ -78,6 +76,12 @@ function App() {
         if (Array.isArray(data.completedCourses)) setCompleted(data.completedCourses);
         if (Array.isArray(data.resumes) && data.resumes[0]) setResume(data.resumes[0]);
         setModalOpen(!(data.profile || profile));
+        try {
+          const jobsFromDatabase = await apiRequest('jobs');
+          if (active && Array.isArray(jobsFromDatabase) && jobsFromDatabase.length) setJobCatalog(jobsFromDatabase);
+        } catch (jobsError) {
+          console.info('StartJobs: usando o catálogo local de vagas.', jobsError.message);
+        }
       } catch (error) {
         console.info('StartJobs: usando armazenamento local enquanto o banco não estiver disponível.', error.message);
       } finally { if (active) setDatabaseLoaded(true); }
