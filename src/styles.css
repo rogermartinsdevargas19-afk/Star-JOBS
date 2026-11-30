@@ -137,9 +137,9 @@ button:disabled{cursor:not-allowed;opacity:.72}
 
 
 /* Busca avançada, acompanhamento e área demonstrativa de empresas */
-.advanced-search{display:grid;grid-template-columns:1fr 220px;gap:9px;margin-top:12px}
+.advanced-search{display:grid;grid-template-columns:minmax(0,1fr) 180px 180px;gap:9px;margin-top:12px}
 .advanced-search label{display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid #e4eaf2;border-radius:9px;background:#fff;color:#7b8da5}
-.advanced-search input,.advanced-search select{width:100%;min-width:0;border:0;outline:0;background:transparent;padding:11px 0;color:#344966;font:inherit;font-size:11px}
+.advanced-search input,.advanced-search select{width:100%;min-width:0;border:0;outline:0;background:transparent;padding:11px 0;color:#344966;font:inherit;font-size:11px}.advanced-search .salary-filter{font-size:10px;font-weight:700}
 .application-status-control{display:flex;align-items:center;gap:10px;margin:13px 0;color:#718096;font-size:10px}
 .application-status-control select{padding:8px 10px;border:1px solid #dfe7f1;border-radius:8px;background:#fff;color:#344966}
 .application-history{padding:11px 13px;margin:10px 0;background:#f8faff;border-radius:9px}
