@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "StartJobs — Primeiro emprego",
+  "short_name": "StartJobs",
+  "description": "Encontre oportunidades para começar sua jornada profissional.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f9fc",
+  "theme_color": "#12336b",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

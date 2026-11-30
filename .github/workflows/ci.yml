@@ -1,0 +1,26 @@
+name: StartJobs CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main, "feat/**"]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.12.2
+      - name: Instalar dependências
+        run: npm install
+      - name: Validar sintaxe da API Netlify
+        run: node --check netlify/functions/api.mjs && node --check src/netlifyApi.js && node --check src/jobs.js
+      - name: Executar testes de compatibilidade
+        run: npm test
+      - name: Gerar build de produção
+        run: npm run build
