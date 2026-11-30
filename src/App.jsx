@@ -87,8 +87,8 @@ function App() {
   function updateProfile(next) { setProfile(next); setModalOpen(false); setEditing(false); }
   function deleteData() {
     if (!window.confirm('Tem certeza de que deseja excluir os dados salvos neste navegador?')) return;
-    [PROFILE_KEY,APPLICATIONS_KEY,COMPLETED_KEY].forEach(k => localStorage.removeItem(k));
-    setProfile(null); setApplications([]); setCompleted([]); setModalOpen(true);
+    [PROFILE_KEY,APPLICATIONS_KEY,COMPLETED_KEY,'startjobs.saved.v1'].forEach(k => localStorage.removeItem(k));
+    setProfile(null); setApplications([]); setCompleted([]); setSaved([]); setModalOpen(true);
   }
   function generatePdf() {
     const doc = new jsPDF();
