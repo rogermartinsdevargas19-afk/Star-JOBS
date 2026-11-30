@@ -170,14 +170,15 @@ function App() {
   function updateProfile(next) { setProfile(next); setModalOpen(false); setEditing(false); }
   async function deleteData() {
     if (!window.confirm('Tem certeza de que deseja excluir seus dados salvos no site e neste navegador?')) return;
-    try {
-      await apiRequest('data', { method:'DELETE' });
-      skipNextSync.current = true;
-      [PROFILE_KEY,APPLICATIONS_KEY,COMPLETED_KEY,'startjobs.saved.v1','startjobs.employer.drafts.v1','startjobs.chat.nickname.v1'].forEach(k => localStorage.removeItem(k));
-      setProfile(null); setApplications([]); setRealApplications([]); setNotifications([]); setCompleted([]); setSaved([]);
-      setResume({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', experience:'', portfolio:'', languages:'', objective:'', template:'classico' });
-      setModalOpen(true); setActionNotice('Seus dados associados à sessão foram excluídos do banco.');
-    } catch(error) { setActionNotice(error.message||'Não foi possível concluir a exclusão dos dados na nuvem.'); }
+    let cloudDeleted=false;
+    try { await apiRequest('data', { method:'DELETE' }); cloudDeleted=true; }
+    catch(error) { console.warn('Falha ao excluir dados na nuvem:',error.message); }
+    skipNextSync.current = true;
+    [PROFILE_KEY,APPLICATIONS_KEY,COMPLETED_KEY,'startjobs.saved.v1','startjobs.employer.drafts.v1','startjobs.chat.nickname.v1'].forEach(k => localStorage.removeItem(k));
+    setProfile(null); setApplications([]); setRealApplications([]); setNotifications([]); setCompleted([]); setSaved([]);
+    setResume({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', experience:'', portfolio:'', languages:'', objective:'', template:'classico' });
+    setModalOpen(true);
+    setActionNotice(cloudDeleted?'Seus dados associados à sessão foram excluídos do banco e deste navegador.':'Os dados locais foram removidos, mas não foi possível confirmar a exclusão na nuvem. Tente novamente quando o banco estiver disponível.');
   }
   function generatePdf() {
     const doc = new jsPDF();
