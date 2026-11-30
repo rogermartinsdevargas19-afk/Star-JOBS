@@ -157,7 +157,7 @@ function OnboardingModal({initial,editing,onClose,onSave}) {
   const [error,setError]=useState('');
   const [showSkip,setShowSkip]=useState(false);
   const steps=['Pessoal','Trabalho','Formação','Interesses','Horários','Objetivos'];
-  const age=Number(data.age||ageFromDate(data.birthDate)||0);
+  const age=Number(ageFromDate(data.birthDate)||0);
   function change(key,value){setData(p=>({...p,[key]:value,...(key==='birthDate'?{age:ageFromDate(value)}:{})}));}
   function toggle(key,value){setData(p=>({...p,[key]:p[key].includes(value)?p[key].filter(x=>x!==value):[...p[key],value]}));}
   function validate() {
