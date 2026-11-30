@@ -75,6 +75,14 @@ export default async (req) => {
       });
     }
 
+    if (path === "data" && method === "DELETE") {
+      await db().sql`delete from candidate_workspaces where user_id = ${userId}::uuid`;
+      await db().sql`delete from employer_job_drafts where user_id = ${userId}::uuid`;
+      await db().sql`delete from chat_messages where user_id = ${userId}::uuid`;
+      await db().sql`delete from chat_presence where user_id = ${userId}::uuid`;
+      return json({ ok:true });
+    }
+
     if (path === "data" && method === "PUT") {
       const value = await body(req);
       const profile = value.profile ?? null;
