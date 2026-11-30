@@ -96,7 +96,7 @@ function App() {
     const matchesText = text.includes(query.toLowerCase());
     const matchesCity = !cityFilter.trim() || job.city.toLowerCase().includes(cityFilter.trim().toLowerCase());
     const matchesMode = modeFilter === 'Todas' || job.mode === modeFilter;
-    const salaryValues = (job.salary.match(/\\d[\\d.]*/g) || []).map(value => Number(value.replace(/\\./g,''))).filter(Number.isFinite);
+    const salaryValues = (job.salary.match(/\d[\d.]*/g) || []).map(value => Number(value.replace(/\./g,''))).filter(Number.isFinite);
     const matchesSalary = !minSalary || (salaryValues.length > 0 && salaryValues[salaryValues.length-1] >= Number(minSalary));
     const matchesFilter = filter === 'Todas' ||
       (filter === 'Salvas' && saved.includes(job.id)) ||
