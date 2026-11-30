@@ -112,3 +112,16 @@ Este repositório contém uma aplicação front-end funcional para demonstraçã
 - Para operação real, será necessário integrar backend/API, autenticação segura, banco de dados, moderação e fontes verificadas de oportunidades, fluxo de candidatura, recuperação de conta, controles de acesso, monitoramento e revisão jurídica de privacidade e proteção de menores.
 
 Não publique credenciais, dados pessoais reais ou chaves privadas no repositório. Não use os dados demonstrativos como se fossem oportunidades reais.
+
+
+## Recursos adicionados nesta evolução (modo demonstração)
+
+- **Painel de candidaturas:** permite atualizar localmente a etapa de cada candidatura e registra o histórico de alterações no navegador. Não representa movimentações enviadas por uma empresa.
+- **Busca avançada:** acrescenta filtros por cidade/região e modalidade, mantendo a ordenação por compatibilidade do perfil.
+- **Currículo:** oferece três estilos de PDF (clássico, moderno e minimalista), além dos campos para cursos, habilidades, objetivo e projetos.
+- **Área de empresas:** permite montar e excluir rascunhos de oportunidades no navegador. Não publica anúncios, não cria contas empresariais e não recebe candidaturas.
+- **Privacidade:** mensagens privadas e contato direto entre desconhecidos não foram habilitados nesta etapa, especialmente porque a plataforma atende pessoas menores de idade. O chat segue público e com avisos de segurança.
+
+### O que ainda exige backend e validação antes de produção
+
+Contas verificadas de empresas, publicação pública de vagas, recebimento de currículos, sincronização de candidaturas entre dispositivos, notificações reais, mensagens privadas seguras, moderação/denúncia/bloqueio e painel administrativo protegido por permissões de servidor. Não conceda funções administrativas pelo front-end nem trate rascunhos demonstrativos como vagas publicadas.
