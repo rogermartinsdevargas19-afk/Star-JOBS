@@ -7,7 +7,7 @@ import { jsPDF } from 'jspdf';
 import { EDUCATION, ageFromDate, getAge, compatibility, isEligible } from './jobMatching.js';
 import {
   Search, MapPin, Clock3, BriefcaseBusiness, GraduationCap, Bookmark, BookmarkCheck, Bell,
-  ArrowRight, ArrowLeft, Check, CheckCircle2, CircleHelp, Sparkles, UserRound, FileText,
+  ArrowRight, ArrowLeft, Check, CheckCircle2, CircleHelp, Info, Sparkles, UserRound, FileText,
   BookOpen, Send, Home, Menu, X, SlidersHorizontal, Laptop, Building2, CalendarDays,
   Award, ChevronRight, ShieldCheck, Trash2, Pencil, Download, Heart, Target, Lightbulb,
   MessageCircle, Wallet, Clock, CircleCheck, CircleDot, Eye, Users, Star, Plus, LockKeyhole, Wifi, WifiOff, LoaderCircle
@@ -61,7 +61,7 @@ function App() {
   const [editing, setEditing] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
-  const [resume, setResume] = useState({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', objective:'', template:'classico' });
+  const [resume, setResume] = useState({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', experience:'', portfolio:'', languages:'', objective:'', template:'classico' });
   const [databaseLoaded, setDatabaseLoaded] = useState(false);
   const [realApplications, setRealApplications] = useState([]);
   const [notifications, setNotifications] = useState([]);
@@ -170,7 +170,7 @@ function App() {
     if (!window.confirm('Tem certeza de que deseja excluir seus dados salvos no site e neste navegador?')) return;
     [PROFILE_KEY,APPLICATIONS_KEY,COMPLETED_KEY,'startjobs.saved.v1','startjobs.employer.drafts.v1','startjobs.chat.nickname.v1'].forEach(k => localStorage.removeItem(k));
     apiRequest('data', { method:'DELETE' }).catch(error => console.warn('Não foi possível excluir os dados na nuvem:', error.message));
-    setProfile(null); setApplications([]); setRealApplications([]); setNotifications([]); setCompleted([]); setSaved([]); setResume({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', objective:'', template:'classico' }); setModalOpen(true);
+    setProfile(null); setApplications([]); setRealApplications([]); setNotifications([]); setCompleted([]); setSaved([]); setResume({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', experience:'', portfolio:'', languages:'', objective:'', template:'classico' }); setModalOpen(true);
   }
   function generatePdf() {
     const doc = new jsPDF();
@@ -182,12 +182,23 @@ function App() {
     doc.setFont('helvetica','bold'); doc.setFontSize(22); doc.text(name,20,resume.template==='moderno'?23:y); y = resume.template==='moderno'?46:30;
     doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(75,85,99);
     doc.text([profile?.email,profile?.phone,[profile?.city,profile?.state].filter(Boolean).join(' - ')].filter(Boolean).join('  |  '),20,y); y += 13;
-    const section = (title,body) => { if (!body) return; doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(37,99,235); doc.text(title,20,y); y+=7; doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(45,55,72); const lines=doc.splitTextToSize(body,170); doc.text(lines,20,y); y+=lines.length*5+8; };
+    const section = (title,body) => {
+      if (!body) return;
+      const lines=doc.splitTextToSize(String(body),170);
+      const required=7+lines.length*5+8;
+      if(y+required>280){doc.addPage();y=20;}
+      doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(37,99,235);doc.text(title,20,y);y+=7;
+      doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(45,55,72);doc.text(lines,20,y);y+=lines.length*5+8;
+    };
     section('OBJETIVO PROFISSIONAL',resume.objective || profile?.goal || 'Busco minha primeira oportunidade para aprender, contribuir e desenvolver minhas habilidades.');
     section('FORMAÇÃO',profile?.education);
     section('CURSOS',resume.courses);
+    section('EXPERIÊNCIA E ATIVIDADES',resume.experience);
+    section('CURSOS E CERTIFICADOS',resume.courses);
     section('HABILIDADES',resume.skills);
-    section('PROJETOS E ATIVIDADES',resume.projects);
+    section('PROJETOS E VOLUNTARIADO',resume.projects);
+    section('PORTFÓLIO / LINKEDIN',resume.portfolio);
+    section('IDIOMAS',resume.languages);
     doc.save('curriculo-startjobs.pdf');
   }
 
@@ -225,7 +236,7 @@ function App() {
 
       {tab==='Aprender' && <section className="page-section"><div className="academy-banner"><div><span className="eyebrow mint">START ACADEMY</span><h1>Aprenda hoje.<br/>Prepare-se para amanhã.</h1><p>Conteúdos rápidos e práticos para você chegar mais confiante à sua primeira oportunidade.</p></div><div className="academy-badge"><GraduationCap size={42}/><span>Aprender<br/>transforma</span></div></div><div className="section-heading compact"><div><h2>Trilhas para começar bem</h2><p>Aprenda no seu ritmo. Cada conteúdo concluído aproxima você do seu objetivo.</p></div><span className="completion-count">{completed.length} de {COURSES.length} concluídos</span></div><div className="course-grid">{COURSES.map(course=><CourseCard key={course.id} course={course} done={completed.includes(course.id)} onComplete={()=>setCompleted(p=>p.includes(course.id)?p.filter(x=>x!==course.id):[...p,course.id])}/>)}</div>{completed.length===COURSES.length && <div className="congrats"><Award size={24}/><div><strong>Parabéns! Você conquistou o selo Candidato Preparado.</strong><p>Seu empenho merece reconhecimento. O selo já aparece no seu perfil.</p></div><button className="text-action" onClick={()=>setTab('Perfil')}>Ver perfil <ArrowRight size={15}/></button></div>}</section>}
 
-      {tab==='Perfil' && <section className="page-section"><div className="page-intro profile-intro"><div><span className="eyebrow blue">SUA JORNADA PROFISSIONAL</span><h1>Meu perfil</h1><p>Apresente quem você é e o que deseja construir.</p></div><button className="secondary-btn" onClick={()=>{setEditing(true);setModalOpen(true)}}><Pencil size={16}/> Editar perfil</button></div><div className="profile-grid"><div className="profile-main-card"><div className="profile-cover"></div><div className="profile-identity"><div className="profile-avatar">{profile?.fullName?.[0]?.toUpperCase()||<UserRound size={28}/>}</div><div><h2>{profile?.fullName||'Seu nome aparecerá aqui'}</h2><p>{profile?.city?[profile.city,profile.state].filter(Boolean).join(' · '):'Adicione sua localização'}</p></div></div><div className="profile-details"><div className="detail-block"><h3>Sobre mim</h3><p>{profile?.goal||'Conte um pouco sobre seus objetivos profissionais e o que gostaria de aprender.'}</p></div><div className="detail-block"><h3>Formação</h3><p><GraduationCap size={16}/>{profile?.education||'Escolaridade não informada'}</p></div><div className="detail-block"><h3>Áreas de interesse</h3><div className="tag-list">{(profile?.interests||[]).map(x=><span className="soft-tag" key={x}>{x}</span>)}</div></div><div className="detail-block"><h3>Disponibilidade</h3><div className="tag-list">{(profile?.availability||[]).map(x=><span className="soft-tag green-tag" key={x}>{x}</span>)}</div></div></div></div><div className="profile-side"><div className="side-card"><div className="side-card-title"><h3>Conquistas</h3><Award size={19} color="#10b981"/></div>{completed.length===COURSES.length?<div className="earned-badge"><div><Award size={26}/></div><strong>Candidato Preparado</strong><small>Start Academy · Concluído</small></div>:<div className="locked-badge"><LockKeyhole size={22}/><p>Conclua os conteúdos da Start Academy para conquistar seu primeiro selo.</p><button className="text-action" onClick={()=>setTab('Aprender')}>Ir para Aprender <ArrowRight size={14}/></button></div>}</div><div className="side-card"><div className="side-card-title"><h3>Meu currículo</h3><FileText size={19} color="#2563eb"/></div><p className="muted">Crie um currículo com seus estudos, habilidades e projetos.</p><button className="primary-btn full" onClick={()=>setResumeOpen(true)}><FileText size={16}/> Criar meu currículo</button></div><div className="side-card privacy-card"><h3>Privacidade e dados</h3><p>Seus dados são armazenados no banco do site e podem ser excluídos por você. Informações de contato só são compartilhadas com empresas quando você envia uma candidatura.</p><button className="danger-action" onClick={deleteData}><Trash2 size={15}/> Excluir meus dados</button></div></div></div></section>}
+      {tab==='Perfil' && <section className="page-section"><div className="page-intro profile-intro"><div><span className="eyebrow blue">SUA JORNADA PROFISSIONAL</span><h1>Meu perfil</h1><p>Apresente quem você é e o que deseja construir.</p></div><button className="secondary-btn" onClick={()=>{setEditing(true);setModalOpen(true)}}><Pencil size={16}/> Editar perfil</button></div><div className="profile-grid"><div className="profile-main-card"><div className="profile-cover"></div><div className="profile-identity"><div className="profile-avatar">{profile?.fullName?.[0]?.toUpperCase()||<UserRound size={28}/>}</div><div><h2>{profile?.fullName||'Seu nome aparecerá aqui'}</h2><p>{profile?.city?[profile.city,profile.state].filter(Boolean).join(' · '):'Adicione sua localização'}</p></div></div><div className="profile-details"><div className="detail-block"><h3>Sobre mim</h3><p>{profile?.goal||'Conte um pouco sobre seus objetivos profissionais e o que gostaria de aprender.'}</p></div><div className="detail-block"><h3>Formação</h3><p><GraduationCap size={16}/>{profile?.education||'Escolaridade não informada'}</p></div><div className="detail-block"><h3>Áreas de interesse</h3><div className="tag-list">{(profile?.interests||[]).map(x=><span className="soft-tag" key={x}>{x}</span>)}</div></div><div className="detail-block"><h3>Disponibilidade</h3><div className="tag-list">{(profile?.availability||[]).map(x=><span className="soft-tag green-tag" key={x}>{x}</span>)}</div></div></div></div><div className="profile-side"><div className="side-card"><div className="side-card-title"><h3>Conquistas</h3><Award size={19} color="#10b981"/></div>{completed.length===COURSES.length?<div className="earned-badge"><div><Award size={26}/></div><strong>Candidato Preparado</strong><small>Start Academy · Concluído</small></div>:<div className="locked-badge"><LockKeyhole size={22}/><p>Conclua os conteúdos da Start Academy para conquistar seu primeiro selo.</p><button className="text-action" onClick={()=>setTab('Aprender')}>Ir para Aprender <ArrowRight size={14}/></button></div>}</div><div className="side-card"><div className="side-card-title"><h3>Meu currículo</h3><FileText size={19} color="#2563eb"/></div><p className="muted">Crie um currículo com seus estudos, habilidades e projetos.</p><button className="primary-btn full" onClick={()=>setResumeOpen(true)}><FileText size={16}/> Criar meu currículo</button></div><div className="side-card privacy-card"><h3>Privacidade e dados</h3><p>Seus dados são armazenados no banco do site e podem ser excluídos por você. Informações de contato só são compartilhadas com empresas verificadas quando você envia uma candidatura.</p><button className="danger-action" onClick={deleteData}><Trash2 size={15}/> Excluir meus dados</button></div></div></div></section>}
     </main>
     <footer className="footer"><span>© 2026 StartJobs</span><span>Seu primeiro passo merece ser especial. <Heart size={13} fill="currentColor"/></span><button onClick={()=>setTab('Perfil')}>Privacidade e perfil</button></footer>
 
