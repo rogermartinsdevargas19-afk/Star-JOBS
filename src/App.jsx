@@ -6,7 +6,7 @@ import EmployerPage from './EmployerPage.jsx';
 import { jsPDF } from 'jspdf';
 import { EDUCATION, ageFromDate, getAge, compatibility, isEligible } from './jobMatching.js';
 import {
-  Search, MapPin, Clock3, BriefcaseBusiness, GraduationCap, Bookmark, BookmarkCheck,
+  Search, MapPin, Clock3, BriefcaseBusiness, GraduationCap, Bookmark, BookmarkCheck, Bell,
   ArrowRight, ArrowLeft, Check, CheckCircle2, CircleHelp, Sparkles, UserRound, FileText,
   BookOpen, Send, Home, Menu, X, SlidersHorizontal, Laptop, Building2, CalendarDays,
   Award, ChevronRight, ShieldCheck, Trash2, Pencil, Download, Heart, Target, Lightbulb,
@@ -63,6 +63,10 @@ function App() {
   const [resumeOpen, setResumeOpen] = useState(false);
   const [resume, setResume] = useState({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', objective:'', template:'classico' });
   const [databaseLoaded, setDatabaseLoaded] = useState(false);
+  const [realApplications, setRealApplications] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [applyingId, setApplyingId] = useState(null);
+  const [actionNotice, setActionNotice] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -77,8 +81,10 @@ function App() {
         if (Array.isArray(data.resumes) && data.resumes[0]) setResume(data.resumes[0]);
         setModalOpen(!(data.profile || profile));
         try {
-          const jobsFromDatabase = await apiRequest('jobs');
+          const [jobsFromDatabase, realApps, notices] = await Promise.all([apiRequest('jobs'),apiRequest('applications'),apiRequest('notifications')]);
           if (active && Array.isArray(jobsFromDatabase) && jobsFromDatabase.length) setJobCatalog(jobsFromDatabase);
+          if (active && Array.isArray(realApps)) setRealApplications(realApps);
+          if (active && Array.isArray(notices)) setNotifications(notices);
         } catch (jobsError) {
           console.info('StartJobs: usando o catálogo local de vagas.', jobsError.message);
         }
@@ -125,9 +131,36 @@ function App() {
     return matchesText && matchesFilter && matchesCity && matchesMode && matchesSalary;
   }).sort((a,b) => compatibility(b,profile || emptyProfile)-compatibility(a,profile || emptyProfile)), [eligibleJobs,query,filter,profile,saved,cityFilter,modeFilter,minSalary,jobCatalog]);
 
-  function apply(job) {
-    if (applications.some(a => a.jobId === job.id)) return;
-    setApplications(prev => [{ id:Date.now(), jobId:job.id, status:'Enviada', date:new Date().toLocaleDateString('pt-BR'), history:[{status:'Enviada',at:new Date().toISOString()}] },...prev]);
+  async function apply(job) {
+    if (!job.applicationEnabled) { setActionNotice('Esta é uma oportunidade demonstrativa. Candidaturas reais são abertas apenas para vagas de empresas verificadas.'); return; }
+    if (!profile?.consent || !profile?.birthDate) { setActionNotice('Complete seu perfil e aceite o aviso de privacidade antes de se candidatar.'); setTab('Perfil'); setEditing(true); setModalOpen(true); return; }
+    if (realApplications.some(item=>item.jobId===job.id)) return;
+    setApplyingId(job.id); setActionNotice('');
+    try {
+      const payload={profile,savedJobs:saved,applications,completedCourses:completed,resumes:[resume]};
+      await apiRequest('data',{method:'PUT',body:JSON.stringify(payload)});
+      const application=await apiRequest('applications',{method:'POST',body:JSON.stringify({jobId:job.id})});
+      setRealApplications(old=>[application,...old]);
+      setActionNotice('Candidatura enviada. Você receberá atualizações na central de notificações.');
+      setNotifications(await apiRequest('notifications'));
+    } catch(error) { setActionNotice(error.message||'Não foi possível enviar sua candidatura.'); }
+    finally { setApplyingId(null); }
+  }
+  async function refreshNotifications() {
+    try { setNotifications(await apiRequest('notifications')); }
+    catch(error) { setActionNotice(error.message||'Não foi possível carregar notificações.'); }
+  }
+  async function markNotification(item) {
+    try {
+      await apiRequest('notifications/read',{method:'POST',body:JSON.stringify({id:item.id})});
+      setNotifications(old=>old.map(n=>n.id===item.id?{...n,read_at:new Date().toISOString()}:n));
+      if(item.link==='/candidaturas')setTab('Candidaturas');
+      if(item.link==='/empresas')setTab('Empresas');
+    } catch(error) { setActionNotice(error.message||'Não foi possível atualizar a notificação.'); }
+  }
+  async function markAllNotifications() {
+    try { await apiRequest('notifications/read',{method:'POST',body:JSON.stringify({all:true})});setNotifications(old=>old.map(n=>({...n,read_at:n.read_at||new Date().toISOString()}))); }
+    catch(error) { setActionNotice(error.message||'Não foi possível atualizar as notificações.'); }
   }
   function updateApplicationStatus(id,status) {
     setApplications(prev => prev.map(item => item.id!==id ? item : ({...item,status,history:[...(item.history||[{status:item.status,at:new Date().toISOString()}]),{status,at:new Date().toISOString()}]})));
@@ -135,9 +168,9 @@ function App() {
   function updateProfile(next) { setProfile(next); setModalOpen(false); setEditing(false); }
   function deleteData() {
     if (!window.confirm('Tem certeza de que deseja excluir seus dados salvos no site e neste navegador?')) return;
-    [PROFILE_KEY,APPLICATIONS_KEY,COMPLETED_KEY,'startjobs.saved.v1'].forEach(k => localStorage.removeItem(k));
+    [PROFILE_KEY,APPLICATIONS_KEY,COMPLETED_KEY,'startjobs.saved.v1','startjobs.employer.drafts.v1','startjobs.chat.nickname.v1'].forEach(k => localStorage.removeItem(k));
     apiRequest('data', { method:'DELETE' }).catch(error => console.warn('Não foi possível excluir os dados na nuvem:', error.message));
-    setProfile(null); setApplications([]); setCompleted([]); setSaved([]); setResume({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', objective:'', template:'classico' }); setModalOpen(true);
+    setProfile(null); setApplications([]); setRealApplications([]); setNotifications([]); setCompleted([]); setSaved([]); setResume({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', objective:'', template:'classico' }); setModalOpen(true);
   }
   function generatePdf() {
     const doc = new jsPDF();
@@ -159,7 +192,7 @@ function App() {
   }
 
   const nav = [
-    {name:'Vagas',icon:Search},{name:'Bate-papo',icon:MessageCircle},{name:'Candidaturas',icon:Send},{name:'Empresas',icon:Building2},{name:'Aprender',icon:BookOpen},{name:'Perfil',icon:UserRound}
+    {name:'Vagas',icon:Search},{name:'Bate-papo',icon:MessageCircle},{name:'Candidaturas',icon:Send},{name:'Notificações',icon:Bell},{name:'Empresas',icon:Building2},{name:'Aprender',icon:BookOpen},{name:'Perfil',icon:UserRound}
   ];
 
   return <div className="app-shell">
