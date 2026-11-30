@@ -1,5 +1,6 @@
 import { randomUUID, createHmac, timingSafeEqual } from "node:crypto";
 import { getDatabase } from "@netlify/database";
+import { JOBS } from "../../src/jobs.js";
 
 const COOKIE = "startjobs_session";
 const SESSION_TTL = 60 * 60 * 24 * 30;
@@ -62,10 +63,22 @@ export default async (req) => {
     const userId = await requireUser(req);
     if (!userId) return json({ error:"Sessão inválida. Atualize a página e tente novamente." }, 401);
 
+    if (path === "jobs" && method === "GET") {
+      for (const job of JOBS) {
+        await db().sql`insert into job_catalog (id,payload,source,published)
+          values (${job.id},${JSON.stringify(job)}::jsonb,'demo',true)
+          on conflict (id) do update set payload=excluded.payload, updated_at=now()
+          where job_catalog.source='demo'`;
+      }
+      const rows = await db().sql`select payload from job_catalog where published=true order by created_at asc`;
+      return json(rows.map(row => row.payload));
+    }
+
     if (path === "data" && method === "GET") {
       const rows = await db().sql`select profile, saved_jobs, applications, academy_progress, resumes
         from candidate_workspaces where user_id = ${userId}::uuid limit 1`;
-      const row = rows[0] || {};
+      const row = rows[0];
+      if (!row) return json({});
       return json({
         profile:row.profile ?? null,
         savedJobs:row.saved_jobs ?? [],
@@ -167,4 +180,4 @@ export default async (req) => {
   }
 };
 
-export const config = { path: ["/api/*"] };
+export const config = { path: "/api/*" };
