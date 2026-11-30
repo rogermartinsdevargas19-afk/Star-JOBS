@@ -4,98 +4,99 @@ Plataforma web responsiva e instalável (PWA) para apoiar jovens e pessoas em bu
 
 ## Tecnologias
 - React 18 + Vite
-- Supabase Auth, PostgreSQL com Row Level Security (RLS) e Realtime
-- localStorage como cache/alternativa local para recursos ainda não sincronizados
-- jsPDF para exportação do currículo em PDF
-- Lucide React para ícones
-- Web App Manifest + Service Worker para experiência instalável
-- Netlify para hospedagem do front-end
+- Netlify Database (PostgreSQL) para dados persistentes
+- Netlify Functions para API privada do banco
+- Sessão anônima com cookie HttpOnly, assinatura HMAC e isolamento por usuário
+- localStorage como cache e alternativa temporária
+- jsPDF para exportação de currículo em PDF
+- Lucide React, Web App Manifest e Service Worker
 
-## Executar localmente
-Requisitos: Node.js 20 ou superior e npm.
+## Banco de dados Netlify
 
-```bash
+O projeto usa **Netlify Database**, PostgreSQL gerenciado pela própria Netlify. O navegador nunca recebe a URL nem as credenciais do banco: todas as consultas passam por netlify/functions/api.mjs.
+
+A estrutura é criada pela migration netlify/database/migrations/0001_startjobs_core.sql. Como @netlify/database está nas dependências, o Netlify pode provisionar o banco e aplicar as migrations durante o deploy. Também é possível criar manualmente em **Netlify → seu site → Data & Storage → Database → Create database**.
+
+### Dados cobertos
+
+| Área do site | Persistência |
+|---|---|
+| Perfil e cadastro inicial | Perfil do candidato em candidate_workspaces |
+| Catálogo de oportunidades | job_catalog, com as oportunidades demonstrativas do projeto |
+| Vagas salvas | candidate_workspaces.saved_jobs |
+| Candidaturas e histórico | candidate_workspaces.applications |
+| Start Academy | candidate_workspaces.academy_progress |
+| Dados do construtor de currículo | candidate_workspaces.resumes |
+| Rascunhos de empresas | employer_job_drafts, isolados por sessão |
+| Chat público | chat_messages, histórico de até 60 mensagens por sala |
+| Participantes online | chat_presence, com expiração por inatividade |
+
+O catálogo atual contém oportunidades demonstrativas, não vagas reais verificadas. A área de empresas salva rascunhos privados; não publica vagas no catálogo. As candidaturas e seus status continuam sendo registros do candidato, não atualizações enviadas por recrutadores.
+
+### Segurança e identidade
+
+- A API cria uma identidade anônima por navegador e a mantém em cookie HttpOnly, Secure em produção e SameSite=Lax.
+- O identificador é assinado no servidor com HMAC. O navegador não pode escolher o ID de outro usuário nas rotas da API.
+- Dados de perfil, favoritos, candidaturas, progresso e currículo são separados por usuário.
+- Rascunhos de empresa, mensagens e presença são associados à sessão que os criou.
+- Não há mensagens privadas nem privilégios administrativos ou empresariais.
+- A identidade anônima não é uma conta recuperável: limpar cookies ou trocar de navegador pode perder o acesso aos dados. Cadastro com e-mail e recuperação de conta ainda precisam ser implementados.
+- Antes de uso público, adicione moderação, denúncia, rate limiting, CAPTCHA/anti-spam, retenção e monitoramento. Mantenha o chat público e sem contato privado entre desconhecidos.
+
+### Configuração no painel Netlify
+
+1. Abra o site no Netlify.
+2. Entre em **Data & Storage → Database** e crie o banco PostgreSQL, se ainda não existir.
+3. Em **Project configuration → Environment variables**, crie STARTJOBS_SESSION_SECRET com um valor aleatório forte de pelo menos 32 caracteres. Gere localmente, por exemplo com openssl rand -hex 32. Não coloque o valor em VITE_*, no GitHub ou no código.
+4. Garanta que a variável esteja disponível para Functions nos contextos que você utilizar.
+5. Faça um Deploy Preview da branch de desenvolvimento para validar. O Netlify Database cria uma branch isolada do banco para previews; produção só usa o banco principal.
+6. Após validar, o deploy de produção aplica as migrations no ciclo do Netlify.
+
+**Importante:** o Netlify Database está disponível em planos baseados em créditos e o uso de computação/tráfego consome créditos. Confira os limites e o consumo no painel antes de ativar em produção.
+
+### Desenvolvimento local
+
+Requisitos: Node.js 20.12.2 ou superior e npm.
+
+\`\`\`bash
 npm install
-npm run dev
-```
+npx netlify dev
+\`\`\`
 
-Gerar build e executar testes:
+O comando netlify dev integra as Functions e o ambiente local de desenvolvimento do Netlify Database. O Vite isolado (npm run dev) não executa a API de banco.
 
-```bash
+Build e testes:
+
+\`\`\`bash
 npm run build
 npm test
-```
-
-## Configuração do Supabase
-
-O projeto utiliza o mesmo projeto Supabase para o banco PostgreSQL e o bate-papo em tempo real.
-
-1. Crie ou abra seu projeto no [Supabase](https://supabase.com/).
-2. Em **Authentication → Providers → Anonymous**, habilite o login anônimo. Ele é usado para identificar cada navegador e aplicar as políticas RLS. Para produção, configure CAPTCHA/anti-abuso.
-3. Abra **SQL Editor** e execute todo o arquivo `supabase/schema.sql`. O script cria as tabelas e políticas de segurança, preservando a tabela do chat.
-4. Em **Project Settings → API**, copie a Project URL e a chave pública **anon/publishable**.
-5. Configure na raiz do projeto (arquivo `.env`, não versionado):
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-6. Reinicie o Vite. No Netlify, cadastre as mesmas variáveis em **Site configuration → Environment variables** e faça uma nova implantação.
-
-**Nunca** coloque a chave `service_role` no navegador, em arquivos versionados ou no Netlify como variável `VITE_*`.
-
-### Tabelas criadas
-
-| Tabela | Finalidade | Acesso |
-|---|---|---|
-| `chat_messages` | Mensagens das salas públicas | Usuários autenticados podem ler; remetente só pode inserir com seu próprio ID |
-| `candidate_profiles` | Estrutura para perfil do candidato | Somente o próprio usuário |
-| `candidate_applications` | Candidaturas e histórico | Somente o próprio usuário |
-| `employer_job_drafts` | Rascunhos de oportunidades criados na área Empresas | Somente o criador |
-| `academy_progress` | Progresso dos conteúdos | Somente o próprio usuário |
-
-Todas as tabelas pessoais usam Row Level Security (RLS). O banco não concede privilégios administrativos ou de empresa verificada a usuários anônimos.
-
-### Área de empresas
-
-A aba **Empresas** salva os rascunhos na tabela `employer_job_drafts` quando o Supabase está configurado. Cada sessão consegue consultar e excluir somente os próprios rascunhos. Sem conexão com o banco, a interface usa armazenamento local como alternativa.
-
-Os rascunhos **não são publicados como vagas**. Para permitir publicação pública, será necessário criar autenticação empresarial, verificação de empresa, associação de usuários a empresas e políticas específicas no servidor. Não habilite publicação com login anônimo.
-
-### Bate-papo em tempo real
-
-O chat usa sessões anônimas, PostgreSQL com RLS e Supabase Realtime. As salas são públicas; não há mensagens privadas.
-
-Salas disponíveis: Geral, Primeiro emprego, Administrativo, Atendimento e vendas, Tecnologia, Logística e produção.
-
-- Histórico recente limitado a 60 mensagens por sala.
-- Mensagens limitadas a 500 caracteres e apelidos a 24 caracteres.
-- A presença mostra participantes conectados por sala.
-- O perfil completo não é enviado ao chat.
-- Antes de abrir ao público, implemente moderação, denúncia, rate limiting, CAPTCHA/anti-spam e política de retenção. Para menores de idade, mantenha salas públicas e não habilite contato privado entre desconhecidos.
+\`\`\`
 
 ## Funcionalidades disponíveis
 - Cadastro inicial em seis etapas e edição de perfil.
-- Catálogo com 23 oportunidades demonstrativas; não são vagas reais verificadas.
-- Filtros por área, cidade/região, modalidade e salário mínimo.
-- Vagas salvas no navegador.
-- Candidaturas e histórico ainda mantidos localmente nesta versão.
-- Start Academy com conteúdos e selo Candidato Preparado.
-- Construtor de currículo com exportação PDF em três modelos.
-- Área Empresas com rascunhos persistidos no Supabase.
-- Chat público em tempo real, quando configurado.
-- Exclusão dos dados locais.
+- Catálogo com 23 oportunidades demonstrativas.
+- Busca e filtros por área, cidade/região, modalidade e salário mínimo.
+- Favoritos, candidaturas e histórico de etapas.
+- Start Academy, progresso e selo Candidato Preparado.
+- Construtor de currículo e exportação PDF em três modelos.
+- Área Empresas com criação, listagem e exclusão de rascunhos privados.
+- Chat público em seis salas, com atualização periódica, histórico e presença aproximada.
+- Exclusão dos dados associados à sessão e dos dados locais.
 
-## Privacidade, identidade e limitações
+## Limitações atuais
+- O status de candidatura é alterado pelo próprio candidato na interface de demonstração; não representa uma decisão real de recrutador.
+- As vagas existentes são demonstrativas; não foram verificadas com empresas.
+- Rascunhos não são publicados. Publicação exige contas empresariais verificadas, revisão e regras próprias.
+- O chat atualiza mensagens por consulta periódica (aproximadamente a cada 3 segundos), não por WebSocket.
+- O login é anônimo por navegador, sem recuperação de conta.
+- Arquivos PDF são gerados no dispositivo; o conteúdo do formulário do currículo é sincronizado, mas o arquivo PDF não é enviado ao servidor.
+- Dados antigos que estavam no Supabase ou apenas no navegador não são migrados automaticamente para o Netlify Database.
 
-O login anônimo cria uma identidade vinculada à sessão do navegador. Isso não equivale a uma conta recuperável: limpar os dados do navegador ou trocar de dispositivo pode fazer o usuário perder o acesso àquela identidade e aos rascunhos associados. Para sincronização entre dispositivos, será necessário implementar cadastro e recuperação de conta.
+## Netlify
+A configuração de build está em netlify.toml:
+- Build command: npm run build
+- Publish directory: dist
+- Functions: netlify/functions
+- API: /api/*
 
-O esquema já prepara tabelas protegidas para perfis, candidaturas e progresso, mas a interface de candidato ainda mantém esses dados no navegador nesta etapa. Não considere os dados demonstrativos como oportunidades abertas, nem as mudanças locais de status como atualizações enviadas por recrutadores.
-
-Antes de produção, ainda são necessários: autenticação recuperável, integração completa do fluxo de candidato, cadastro empresarial verificado, publicação e revisão de vagas, recebimento seguro de currículos, moderação, monitoramento, política de retenção e revisão jurídica de privacidade e proteção de menores.
-
-## Publicar no Netlify
-
-A configuração está em `netlify.toml`:
-- Build command: `npm run build`
-- Publish directory: `dist`
-- Node.js: 20
-
-Conecte o repositório GitHub e configure a branch de produção conforme o fluxo de release do projeto. As variáveis do Supabase devem estar cadastradas no ambiente de produção. Alterações de banco devem ser aplicadas pelo SQL Editor do Supabase antes de liberar recursos dependentes delas.
+A branch main continua sendo a branch de produção. O trabalho de banco deve ser validado em preview antes de qualquer integração ou publicação de produção.
