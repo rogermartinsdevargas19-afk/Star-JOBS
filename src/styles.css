@@ -207,7 +207,7 @@ button:disabled{cursor:not-allowed;opacity:.72}
 
 /* Bate-papo em janela flutuante no canto inferior direito */
 .chat-launcher{
-  position:fixed;right:26px;bottom:564px;z-index:80;
+  position:fixed;right:26px;bottom:764px;z-index:80;
   display:flex;align-items:center;gap:10px;padding:14px 19px;
   border:0;border-radius:999px;background:#2563eb;color:#fff;
   box-shadow:0 10px 30px #153d8050;font:inherit;font-size:12px;font-weight:800;
@@ -251,7 +251,7 @@ button:disabled{cursor:not-allowed;opacity:.72}
 .chat-widget .chat-compose{padding:10px}
 .chat-widget .chat-compose-foot{font-size:8px}
 @media(max-width:620px){
-  .chat-launcher{right:15px;bottom:555px;padding:13px 16px}
+  .chat-launcher{right:15px;bottom:755px;padding:13px 16px}
   .chat-widget{right:8px;bottom:72px;width:calc(100vw - 16px);height:min(680px,calc(100vh - 90px));min-height:min(390px,calc(100vh - 110px));border-radius:15px}
   .chat-widget .chat-page{padding:9px}
   .chat-widget .chat-layout{grid-template-columns:1fr;gap:7px}
