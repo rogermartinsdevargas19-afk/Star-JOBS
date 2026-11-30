@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, Plus, BriefcaseBusiness, MapPin, Laptop, Trash2, Info, Users } from 'lucide-react';
+import { Building2, Plus, BriefcaseBusiness, MapPin, Laptop, Trash2, Info } from 'lucide-react';
 
 const KEY='startjobs.employer.drafts.v1';
 const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return []}};
