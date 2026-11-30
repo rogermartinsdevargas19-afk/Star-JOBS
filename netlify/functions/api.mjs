@@ -16,7 +16,8 @@ function readSession(req) {
   const raw = req.headers.get("cookie") || "";
   const token = raw.split(";").map(x => x.trim()).find(x => x.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
   if (!token) return null;
-  const [id, expires, signature] = decodeURIComponent(token).split(".");
+  let decoded; try { decoded=decodeURIComponent(token); } catch { return null; }
+  const [id, expires, signature] = decoded.split(".");
   if (!id || !expires || !signature || !/^\d+$/.test(expires) || Number(expires) <= Date.now()) return null;
   const expected = Buffer.from(sign(id + "." + expires), "hex");
   let supplied;
@@ -227,7 +228,7 @@ export default async (req) => {
         values (${userId}::uuid,${value.companyName.trim()},${value.contactName.trim()},${value.contactEmail.trim().toLowerCase()},
           ${String(value.website||"").trim().slice(0,200)},${value.city.trim()},${String(value.description||"").trim().slice(0,1000)})
         on conflict (user_id) do update set company_name=excluded.company_name,contact_name=excluded.contact_name,
-          contact_email=excluded.contact_email,website=excluded.website,city=excluded.city,description=excluded.description,updated_at=now()
+          contact_email=excluded.contact_email,website=excluded.website,city=excluded.city,description=excluded.description,status='pending_verification',updated_at=now()
         returning company_name,contact_name,contact_email,website,city,description,status,created_at`;
       return json(rows[0]);
     }
