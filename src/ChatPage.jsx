@@ -44,6 +44,8 @@ export default function ChatPage({ profile }) {
     async function connect() {
       setStatus('connecting');
       setError('');
+      setMessages([]);
+      setOnlineCount(0);
       try {
         const session = await ensureAnonymousSession(supabase);
         if (!session?.user?.id) throw new Error('Não foi possível iniciar sua sessão de bate-papo.');
@@ -72,7 +74,7 @@ export default function ChatPage({ profile }) {
             if (subscriptionStatus === 'SUBSCRIBED') {
               setStatus('connected');
               channelRef.current = channel;
-              await channel.track({ display_name: nickname.trim().slice(0,24) || 'Participante' });
+              try { await channel.track({ display_name: nickname.trim().slice(0,24) || 'Participante' }); } catch {}
             }
             if (subscriptionStatus === 'CHANNEL_ERROR' || subscriptionStatus === 'TIMED_OUT') {
               setStatus('error');
@@ -91,7 +93,6 @@ export default function ChatPage({ profile }) {
     return () => {
       cancelled = true;
       channelRef.current = null;
-      setOnlineCount(0);
       if (channel) supabase.removeChannel(channel);
     };
   }, [supabase, room]);
@@ -102,7 +103,7 @@ export default function ChatPage({ profile }) {
 
   useEffect(() => {
     if (status === 'connected' && channelRef.current) {
-      channelRef.current.track({ display_name: nickname.trim().slice(0,24) || 'Participante' });
+      channelRef.current.track({ display_name: nickname.trim().slice(0,24) || 'Participante' }).catch(() => {});
     }
   }, [nickname, status]);
 
