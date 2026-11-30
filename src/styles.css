@@ -42,3 +42,20 @@ button:disabled{cursor:not-allowed;opacity:.72}
   .academy-badge{width:72px;height:72px;font-size:9px}
   .academy-badge svg{width:28px}
 }
+
+
+/* Catálogo ampliado: filtros e resumo dos resultados */
+.filter-heading{font-size:10px;font-weight:800;letter-spacing:.35px;color:#52647e;margin:13px 2px 0}
+.filter-row{gap:7px}
+.filter-chip{transition:background .15s,border-color .15s,color .15s}
+.filter-chip:hover{border-color:#a9c3f9;color:#2563eb}
+.results-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 3px;margin:13px 2px 0}
+.results-summary strong{font-size:11px;color:#263f65}
+.results-summary span{font-size:10px;color:#8795a8;text-align:right}
+@media(max-width:640px){
+  .filter-heading{margin-top:12px}
+  .filter-row{gap:6px}
+  .filter-chip{padding:7px 10px;font-size:9px}
+  .results-summary{align-items:flex-start;flex-direction:column;gap:4px}
+  .results-summary span{text-align:left}
+}
