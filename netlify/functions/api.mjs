@@ -208,7 +208,7 @@ export default async (req) => {
         return json({error:"Esta candidatura não pode mais ser cancelada."},409);
       const updated=await db().sql`update job_applications set status='Cancelada',
         history=history || jsonb_build_array(jsonb_build_object('status','Cancelada','at',now(),'by','candidate')),
-        updated_at=now() where id=${value.id}::uuid and candidate_user_id=${userId}::uuid
+        updated_at=now() where id=${value.id}::uuid and candidate_user_id=${userId}::uuid and status in ('Enviada','Em análise')
         returning id,status,history`;
       await createNotification(owned[0].employer_user_id,"application_withdrawn","Candidatura cancelada",
         "O candidato cancelou a candidatura para "+owned[0].payload.title,"/empresas");
@@ -319,10 +319,13 @@ export default async (req) => {
       const value=await body(req);
       if (!validText(value.id,36) || !/^[0-9a-f-]{36}$/i.test(value.id) ||
           !["Em análise","Entrevista","Aprovada","Recusada"].includes(value.status)) return json({error:"Etapa inválida."},400);
-      const owned=await db().sql`select a.id,a.candidate_user_id,j.payload from job_applications a
+      const owned=await db().sql`select a.id,a.status,a.candidate_user_id,j.payload from job_applications a
         join company_jobs j on j.id=a.job_id join company_profiles cp on cp.id=j.company_id
         where a.id=${value.id}::uuid and cp.user_id=${userId}::uuid and cp.status='verified'`;
       if (!owned.length) return json({error:"Candidatura não encontrada ou acesso não autorizado."},404);
+      const current=owned[0].status;
+      const allowed=current==="Enviada"?["Em análise","Entrevista","Aprovada","Recusada"]:current==="Em análise"?["Entrevista","Aprovada","Recusada"]:current==="Entrevista"?["Aprovada","Recusada"]:[];
+      if(!allowed.includes(value.status)) return json({error:"Esta etapa não é permitida para o status atual da candidatura."},409);
       const updated=await db().sql`update job_applications set status=${value.status},
         history=history || jsonb_build_array(jsonb_build_object('status',${value.status},'at',now(),'by','employer')),
         updated_at=now() where id=${value.id}::uuid returning id,status,history`;
