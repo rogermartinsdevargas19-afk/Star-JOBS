@@ -3,7 +3,7 @@ import { Building2, Plus, MapPin, Laptop, Info, LoaderCircle, ShieldCheck, Users
 import { apiRequest } from './netlifyApi.js';
 
 const emptyCompany = { companyName:'', contactName:'', contactEmail:'', website:'', city:'', description:'' };
-const emptyJob = { title:'', city:'', mode:'Presencial', contract:'Jovem Aprendiz', salary:'', ageMin:18, ageMax:99, category:'Administrativo', description:'' };
+const emptyJob = { title:'', city:'', mode:'Presencial', contract:'Jovem Aprendiz', salary:'', category:'Administrativo', description:'' };
 
 export default function EmployerPage() {
   const [company,setCompany] = useState(null);
@@ -94,7 +94,6 @@ export default function EmployerPage() {
         <label className="field"><span>Título da oportunidade *</span><input required maxLength="100" value={jobForm.title} onChange={e=>setJobForm(p=>({...p,title:e.target.value}))}/></label>
         <label className="field"><span>Cidade / Estado *</span><input required maxLength="100" value={jobForm.city} onChange={e=>setJobForm(p=>({...p,city:e.target.value}))}/></label>
         <div className="form-grid"><label className="field"><span>Modalidade</span><select value={jobForm.mode} onChange={e=>setJobForm(p=>({...p,mode:e.target.value}))}><option>Presencial</option><option>Híbrido</option><option>Remoto</option></select></label><label className="field"><span>Contrato</span><select value={jobForm.contract} onChange={e=>setJobForm(p=>({...p,contract:e.target.value}))}><option>Jovem Aprendiz</option><option>Estágio</option><option>CLT</option><option>Temporário</option></select></label></div>
-        <div className="form-grid"><label className="field"><span>Idade mínima</span><input type="number" min="14" max="99" value={jobForm.ageMin} onChange={e=>setJobForm(p=>({...p,ageMin:e.target.value}))}/></label><label className="field"><span>Idade máxima</span><input type="number" min="14" max="99" value={jobForm.ageMax} onChange={e=>setJobForm(p=>({...p,ageMax:e.target.value}))}/></label></div>
         <label className="field"><span>Área profissional</span><select value={jobForm.category} onChange={e=>setJobForm(p=>({...p,category:e.target.value}))}>{['Administrativo','Atendimento','Comércio','Logística','Marketing','Produção','Serviços','Tecnologia','Outras oportunidades'].map(x=><option key={x}>{x}</option>)}</select></label>
         <label className="field"><span>Salário / bolsa *</span><input required maxLength="100" placeholder="Ex.: R$ 1.500/mês ou a combinar" value={jobForm.salary} onChange={e=>setJobForm(p=>({...p,salary:e.target.value}))}/></label>
         <label className="field"><span>Descrição, atividades e requisitos *</span><textarea required rows="5" maxLength="3000" value={jobForm.description} onChange={e=>setJobForm(p=>({...p,description:e.target.value}))}/></label>
