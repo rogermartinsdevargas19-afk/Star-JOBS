@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import ChatPage from './ChatPage.jsx';
+import EmployerPage from './EmployerPage.jsx';
 import { jsPDF } from 'jspdf';
 import { EDUCATION, ageFromDate, getAge, compatibility, isEligible } from './jobMatching.js';
 import {
@@ -72,6 +73,8 @@ function App() {
   const [tab, setTab] = useState('Vagas');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('Todas');
+  const [cityFilter, setCityFilter] = useState('');
+  const [modeFilter, setModeFilter] = useState('Todas');
   const [saved, setSaved] = useState(() => safeRead('startjobs.saved.v1', []));
   const [applications, setApplications] = useState(() => safeRead(APPLICATIONS_KEY, []));
   const [completed, setCompleted] = useState(() => safeRead(COMPLETED_KEY, []));
@@ -79,7 +82,7 @@ function App() {
   const [editing, setEditing] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
-  const [resume, setResume] = useState({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', objective:'' });
+  const [resume, setResume] = useState({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', objective:'', template:'classico' });
 
   useEffect(() => { if (profile) localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }, [profile]);
   useEffect(() => { localStorage.setItem('startjobs.saved.v1', JSON.stringify(saved)); }, [saved]);
@@ -90,6 +93,8 @@ function App() {
   const visibleJobs = useMemo(() => eligibleJobs.filter(job => {
     const text = [job.title,job.company,job.city,job.type,...job.interests].join(' ').toLowerCase();
     const matchesText = text.includes(query.toLowerCase());
+    const matchesCity = !cityFilter.trim() || job.city.toLowerCase().includes(cityFilter.trim().toLowerCase());
+    const matchesMode = modeFilter === 'Todas' || job.mode === modeFilter;
     const matchesFilter = filter === 'Todas' ||
       (filter === 'Salvas' && saved.includes(job.id)) ||
       (filter === 'Remoto' && job.mode === 'Remoto') ||
@@ -99,12 +104,23 @@ function App() {
       (filter === 'Temporário' && job.contract.includes('Temporário')) ||
       (['Administrativo','Atendimento','Comércio','Logística','Marketing','Produção','Serviços','Tecnologia'].includes(filter) && job.category === filter) ||
       (filter === 'Sem experiência' && job.tags.some(t => /sem experiência|não exige experiência/i.test(t)));
-    return matchesText && matchesFilter;
-  }).sort((a,b) => compatibility(b,profile || emptyProfile)-compatibility(a,profile || emptyProfile)), [eligibleJobs,query,filter,profile,saved]);
+    return matchesText && matchesFilter && matchesCity && matchesMode;
+  }).sort((a,b) => compatibility(b,profile || emptyProfile)-compatibility(a,profile || emptyProfile)), [eligibleJobs,query,filter,profile,saved,cityFilter,modeFilter]);
 
   function apply(job) {
     if (applications.some(a => a.jobId === job.id)) return;
-    setApplications(prev => [{ id:Date.now(), jobId:job.id, status:'Enviado', date:new Date().toLocaleDateString('pt-BR') },...prev]);
+    setApplications(prev => [{ id:Date.now(), jobId:job.id, status:'Enviada', date:new Date().toLocaleDateString('pt-BR'), history:[{status:'Enviada',at:new Date().toISOString()}] },...prev]);
+  }
+  function updateApplicationStatus(id,status) {
+    setApplications(prev => prev.map(item => item.id!==id ? item : ({...item,status,history:[...(item.history||[{status:item.status,at:new Date().toISOString()}]),{status,at:new Date().toISOString()}]})));
+  }
+  function updateProfile(next) { setProfile(next); setModalOpen(false); setEditing(false); }
+  function deleteData() {
+    if (!window.confirm('Tem certeza de que deseja excluir os dados salvos neste navegador?')) return;
+    [PROFILE_KEY,APPLICATIONS_KEY,COMPLETED_KEY,'startjobs.saved.v1'].forEach(k => localStorage.removeItem(k));
+    setProfile(null); setApplications([]); setCompleted([]); setSaved([]); setModalOpen(true);
+  }
+  function generatePdf() {
   }
   function updateProfile(next) { setProfile(next); setModalOpen(false); setEditing(false); }
   function deleteData() {
@@ -116,7 +132,10 @@ function App() {
     const doc = new jsPDF();
     const name = profile?.fullName || 'Meu currículo';
     let y = 20;
-    doc.setFont('helvetica','bold'); doc.setFontSize(22); doc.setTextColor(25,55,105); doc.text(name,20,y); y += 10;
+    const palette = resume.template==='moderno' ? [37,99,235] : resume.template==='minimalista' ? [65,75,90] : [25,55,105];
+    if (resume.template==='moderno') { doc.setFillColor(...palette); doc.rect(0,0,210,38,'F'); doc.setTextColor(255,255,255); }
+    else doc.setTextColor(...palette);
+    doc.setFont('helvetica','bold'); doc.setFontSize(22); doc.text(name,20,resume.template==='moderno'?23:y); y = resume.template==='moderno'?46:30;
     doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(75,85,99);
     doc.text([profile?.email,profile?.phone,[profile?.city,profile?.state].filter(Boolean).join(' - ')].filter(Boolean).join('  |  '),20,y); y += 13;
     const section = (title,body) => { if (!body) return; doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(37,99,235); doc.text(title,20,y); y+=7; doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(45,55,72); const lines=doc.splitTextToSize(body,170); doc.text(lines,20,y); y+=lines.length*5+8; };
@@ -129,7 +148,7 @@ function App() {
   }
 
   const nav = [
-    {name:'Vagas',icon:Search},{name:'Bate-papo',icon:MessageCircle},{name:'Candidaturas',icon:Send},{name:'Aprender',icon:BookOpen},{name:'Perfil',icon:UserRound}
+    {name:'Vagas',icon:Search},{name:'Bate-papo',icon:MessageCircle},{name:'Candidaturas',icon:Send},{name:'Empresas',icon:Building2},{name:'Aprender',icon:BookOpen},{name:'Perfil',icon:UserRound}
   ];
 
   return <div className="app-shell">
@@ -147,15 +166,16 @@ function App() {
           <div className="hero-art"><div className="art-orbit orbit-one"></div><div className="art-orbit orbit-two"></div><div className="art-card"><div className="art-check"><Check size={22}/></div><strong>Novas possibilidades</strong><span>Uma oportunidade de cada vez.</span><div className="art-progress"><i/></div><small>Seu caminho está começando</small></div><div className="floating-star"><Star size={18} fill="currentColor"/></div></div>
         </div>
         <div className="section-heading"><div><span className="eyebrow blue">OPORTUNIDADES PARA VOCÊ</span><h2>Encontre sua próxima oportunidade</h2><p>{profile?.fullName ? 'Vagas selecionadas com base no seu perfil.' : 'Explore oportunidades de entrada e encontre seu caminho.'}</p></div><span className="demo-label"><CircleDot size={13}/> Vagas demonstrativas</span></div>
-        <div className="search-panel"><div className="search-input"><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cargo, empresa ou palavra-chave" aria-label="Buscar vagas"/></div><div className="filter-heading">Explore por modalidade ou área profissional</div><div className="filter-row">{['Todas','Salvas','Jovem Aprendiz','Estágio','CLT','Temporário','Remoto','Sem experiência','Administrativo','Atendimento','Comércio','Logística','Marketing','Produção','Serviços','Tecnologia'].map(f=><button key={f} className={filter===f?'filter-chip selected':'filter-chip'} onClick={()=>setFilter(f)}>{f}</button>)}</div><div className="results-summary"><strong>{visibleJobs.length} {visibleJobs.length===1?'oportunidade encontrada':'oportunidades encontradas'}</strong><span>Use os filtros para explorar por área, modalidade ou contrato.</span></div></div>
+        <div className="search-panel"><div className="search-input"><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cargo, empresa ou palavra-chave" aria-label="Buscar vagas"/></div><div className="advanced-search"><label><MapPin size={15}/><input value={cityFilter} onChange={e=>setCityFilter(e.target.value)} placeholder="Cidade ou região" aria-label="Filtrar por cidade"/></label><label><Laptop size={15}/><select value={modeFilter} onChange={e=>setModeFilter(e.target.value)} aria-label="Modalidade"><option>Todas</option><option>Remoto</option><option>Híbrido</option><option>Presencial</option></select></label></div><div className="filter-heading">Explore por modalidade, contrato ou área profissional</div><div className="filter-row">{['Todas','Salvas','Jovem Aprendiz','Estágio','CLT','Temporário','Remoto','Sem experiência','Administrativo','Atendimento','Comércio','Logística','Marketing','Produção','Serviços','Tecnologia'].map(f=><button key={f} className={filter===f?'filter-chip selected':'filter-chip'} onClick={()=>setFilter(f)}>{f}</button>)}</div><div className="results-summary"><strong>{visibleJobs.length} {visibleJobs.length===1?'oportunidade encontrada':'oportunidades encontradas'}</strong><span>Use os filtros para explorar por área, modalidade ou contrato.</span></div></div>
         <div className="jobs-layout"><div className="job-list">{visibleJobs.map(job=><JobCard key={job.id} job={job} match={compatibility(job,profile||emptyProfile)} saved={saved.includes(job.id)} applied={applications.some(a=>a.jobId===job.id)} onSave={()=>setSaved(s=>s.includes(job.id)?s.filter(x=>x!==job.id):[...s,job.id])} onApply={()=>apply(job)}/>)}
-          {!visibleJobs.length && <div className="empty-state"><Search size={30}/><h3>Nenhuma vaga encontrada</h3><p>Tente mudar os filtros ou usar outros termos de busca.</p><button className="secondary-btn" onClick={()=>{setFilter('Todas');setQuery('')}}>Limpar filtros</button></div>}
+          {!visibleJobs.length && <div className="empty-state"><Search size={30}/><h3>Nenhuma vaga encontrada</h3><p>Tente mudar os filtros ou usar outros termos de busca.</p><button className="secondary-btn" onClick={()=>{setFilter('Todas');setQuery('');setCityFilter('');setModeFilter('Todas')}}>Limpar filtros</button></div>}
         </div><aside className="side-column"><div className="side-card profile-progress"><div className="side-card-title"><h3>Seu perfil</h3><span className="tiny-icon"><Target size={17}/></span></div><div className="progress-ring"><strong>{profile?.fullName? '75':'25'}%</strong></div><p>{profile?.fullName?'Você está no caminho certo!':'Complete seu perfil para receber recomendações melhores.'}</p><button className="text-action" onClick={()=>{setEditing(true);setModalOpen(true)}}> {profile?.fullName?'Editar perfil':'Começar agora'} <ArrowRight size={15}/></button></div><div className="side-card tip-card"><div className="tip-icon"><Lightbulb size={19}/></div><span className="eyebrow blue">DICA DE CARREIRA</span><h3>Você não precisa ter experiência para começar.</h3><p>Projetos pessoais, cursos e vontade de aprender também contam no seu currículo.</p><button className="text-action" onClick={()=>setTab('Aprender')}>Explorar dicas <ArrowRight size={15}/></button></div><div className="trust-note"><ShieldCheck size={18}/><span>Seus dados são seus. Você controla suas informações e pode excluí-las quando quiser.</span></div></aside></div>
       </section>}
 
       {tab==='Bate-papo' && <ChatPage profile={profile}/>}
+      {tab==='Empresas' && <EmployerPage/>}
 
-      {tab==='Candidaturas' && <section className="page-section"><div className="page-intro"><span className="eyebrow blue">ACOMPANHE SEU CAMINHO</span><h1>Minhas candidaturas</h1><p>Um passo de cada vez. Acompanhe suas oportunidades e saiba o que fazer em cada etapa.</p></div>{applications.length===0?<div className="empty-state large"><div className="empty-illustration"><Send size={28}/></div><h3>Sua próxima oportunidade começa aqui</h3><p>Quando você se candidatar a uma vaga, poderá acompanhar o andamento por aqui.</p><button className="primary-btn" onClick={()=>setTab('Vagas')}>Explorar vagas <ArrowRight size={16}/></button></div>:<div className="application-list">{applications.map(app=>{const job=JOBS.find(j=>j.id===app.jobId);return <div className="application-card" key={app.id}><div className="application-head"><div className="company-logo" style={{background:job?.color}}>{job?.initials}</div><div className="application-title"><h3>{job?.title}</h3><p>{job?.company} · {app.date}</p></div><span className="status-pill"><span/> {app.status}</span></div><div className="timeline">{['Enviado','Visualizado','Entrevista','Resultado'].map((s,i)=><div className={'timeline-step '+(i===0?'done':'')} key={s}><span className="timeline-dot">{i===0?<Check size={12}/>:i+1}</span><small>{s}</small></div>)}</div><div className="application-tip"><Lightbulb size={17}/><p><strong>Dica:</strong> {app.status==='Enviado'?'Continue acompanhando seu e-mail e telefone. Aproveite para pesquisar sobre a empresa e preparar uma breve apresentação.':'Prepare-se para a próxima etapa e mantenha seus dados de contato atualizados.'}</p></div></div>})}</div>}</section>}
+      {tab==='Candidaturas' && <section className="page-section"><div className="page-intro"><span className="eyebrow blue">ACOMPANHE SEU CAMINHO</span><h1>Minhas candidaturas</h1><p>Um passo de cada vez. Acompanhe suas oportunidades e saiba o que fazer em cada etapa.</p></div>{applications.length===0?<div className="empty-state large"><div className="empty-illustration"><Send size={28}/></div><h3>Sua próxima oportunidade começa aqui</h3><p>Quando você se candidatar a uma vaga, poderá acompanhar o andamento por aqui.</p><button className="primary-btn" onClick={()=>setTab('Vagas')}>Explorar vagas <ArrowRight size={16}/></button></div>:<div className="application-list">{applications.map(app=>{const job=JOBS.find(j=>j.id===app.jobId);return <div className="application-card" key={app.id}><div className="application-head"><div className="company-logo" style={{background:job?.color}}>{job?.initials}</div><div className="application-title"><h3>{job?.title}</h3><p>{job?.company} · Candidatura de {app.date}</p></div><span className="status-pill"><span/> {app.status}</span></div><label className="application-status-control">Atualizar etapa (demonstração)<select value={app.status} onChange={e=>updateApplicationStatus(app.id,e.target.value)}><option>Enviada</option><option>Em análise</option><option>Entrevista</option><option>Aprovada</option><option>Recusada</option></select></label><div className="application-history"><strong>Histórico de movimentações</strong>{(app.history||[{status:app.status,at:new Date().toISOString()}]).slice().reverse().map((event,index)=><div key={index}><span/>{event.status}<time>{new Date(event.at).toLocaleString('pt-BR')}</time></div>)}</div><div className="timeline">{['Enviada','Em análise','Entrevista','Resultado'].map((s,i)=>{const order=['Enviada','Em análise','Entrevista','Aprovada','Recusada'].indexOf(app.status);const done=app.status==='Recusada'?i<3:order>=i;return <div className={'timeline-step '+(done?'done':'')} key={s}><span className="timeline-dot">{done?<Check size={12}/>:i+1}</span><small>{s}</small></div>})}</div><div className="application-tip"><Lightbulb size={17}/><p><strong>Dica:</strong> {app.status==='Enviado'?'Continue acompanhando seu e-mail e telefone. Aproveite para pesquisar sobre a empresa e preparar uma breve apresentação.':'Prepare-se para a próxima etapa e mantenha seus dados de contato atualizados.'}</p></div></div>})}</div>}</section>}
 
       {tab==='Aprender' && <section className="page-section"><div className="academy-banner"><div><span className="eyebrow mint">START ACADEMY</span><h1>Aprenda hoje.<br/>Prepare-se para amanhã.</h1><p>Conteúdos rápidos e práticos para você chegar mais confiante à sua primeira oportunidade.</p></div><div className="academy-badge"><GraduationCap size={42}/><span>Aprender<br/>transforma</span></div></div><div className="section-heading compact"><div><h2>Trilhas para começar bem</h2><p>Aprenda no seu ritmo. Cada conteúdo concluído aproxima você do seu objetivo.</p></div><span className="completion-count">{completed.length} de {COURSES.length} concluídos</span></div><div className="course-grid">{COURSES.map(course=><CourseCard key={course.id} course={course} done={completed.includes(course.id)} onComplete={()=>setCompleted(p=>p.includes(course.id)?p.filter(x=>x!==course.id):[...p,course.id])}/>)}</div>{completed.length===COURSES.length && <div className="congrats"><Award size={24}/><div><strong>Parabéns! Você conquistou o selo Candidato Preparado.</strong><p>Seu empenho merece reconhecimento. O selo já aparece no seu perfil.</p></div><button className="text-action" onClick={()=>setTab('Perfil')}>Ver perfil <ArrowRight size={15}/></button></div>}</section>}
 
