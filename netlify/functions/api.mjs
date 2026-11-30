@@ -17,7 +17,7 @@ function readSession(req) {
   const token = raw.split(";").map(x => x.trim()).find(x => x.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
   if (!token) return null;
   const [id, expires, signature] = decodeURIComponent(token).split(".");
-  if (!id || !expires || !signature || !/^\\d+$/.test(expires) || Number(expires) <= Date.now()) return null;
+  if (!id || !expires || !signature || !/^\d+$/.test(expires) || Number(expires) <= Date.now()) return null;
   const expected = Buffer.from(sign(id + "." + expires), "hex");
   let supplied;
   try { supplied = Buffer.from(signature, "hex"); } catch { return null; }
