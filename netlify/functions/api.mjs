@@ -149,6 +149,139 @@ export default async (req) => {
       return json({ ok:true });
     }
 
+    if (path === "applications" && method === "GET") {
+      const rows = await db().sql`select a.id,a.status,a.history,a.created_at,j.payload,j.id as job_id,cp.company_name
+        from job_applications a join company_jobs j on j.id=a.job_id join company_profiles cp on cp.id=j.company_id
+        where a.candidate_user_id=${userId}::uuid order by a.created_at desc`;
+      return json(rows.map(row=>({id:row.id,jobId:row.job_id,status:row.status,history:row.history,
+        date:new Date(row.created_at).toLocaleDateString("pt-BR"),createdAt:row.created_at,
+        job:{...row.payload,company:row.company_name,id:row.job_id}})));
+    }
+    if (path === "applications" && method === "POST") {
+      if (!await rateLimit(userId,"application-create",8,3600)) return json({error:"Você atingiu o limite de candidaturas por enquanto."},429);
+      const value=await body(req);
+      if (!validText(value.jobId,36) || !/^[0-9a-f-]{36}$/i.test(value.jobId)) return json({error:"Vaga inválida."},400);
+      const profiles=await db().sql`select profile from candidate_workspaces where user_id=${userId}::uuid`;
+      const profile=profiles[0]?.profile;
+      if (!profile?.consent || !validText(profile?.fullName,120) || !validText(profile?.email,254)) return json({error:"Complete seu perfil e aceite o aviso de privacidade antes de se candidatar."},403);
+      const age=ageFromBirthDate(profile.birthDate);
+      if (age===null || age<14 || age>100) return json({error:"Confira sua data de nascimento no perfil."},403);
+      const jobs=await db().sql`select cj.id,cj.payload,cp.user_id as employer_user_id
+        from company_jobs cj join company_profiles cp on cp.id=cj.company_id
+        where cj.id=${value.jobId}::uuid and cj.status='published' and cp.status='verified'
+          and (cj.expires_at is null or cj.expires_at>now())`;
+      const job=jobs[0];
+      if (!job) return json({error:"Esta vaga não está publicada ou não aceita candidaturas."},404);
+      if (age<Number(job.payload.ageMin||18) || age>Number(job.payload.ageMax||99) ||
+          (age<18 && job.payload.contract!=="Jovem Aprendiz")) return json({error:"Esta oportunidade não é compatível com sua faixa etária."},403);
+      const history=[{status:"Enviada",at:new Date().toISOString(),by:"candidate"}];
+      const inserted=await db().sql`insert into job_applications (job_id,candidate_user_id,status,history)
+        values (${job.id}::uuid,${userId}::uuid,'Enviada',${JSON.stringify(history)}::jsonb)
+        on conflict (job_id,candidate_user_id) do nothing returning id,status,history,created_at`;
+      if (!inserted.length) return json({error:"Você já se candidatou a esta vaga."},409);
+      await createNotification(job.employer_user_id,"new_application","Nova candidatura recebida",
+        profile.fullName+" se candidatou para "+job.payload.title,"/empresas");
+      return json({id:inserted[0].id,jobId:job.id,status:inserted[0].status,history:inserted[0].history,
+        date:new Date(inserted[0].created_at).toLocaleDateString("pt-BR"),createdAt:inserted[0].created_at,
+        job:{...job.payload,id:job.id}},201);
+    }
+
+    if (path === "notifications" && method === "GET") {
+      const rows=await db().sql`select id,kind,title,message,link,read_at,created_at
+        from user_notifications where user_id=${userId}::uuid order by created_at desc limit 100`;
+      return json(rows);
+    }
+    if (path === "notifications/read" && method === "POST") {
+      if (!await rateLimit(userId,"notification-read",60,60)) return json({error:"Muitas atualizações. Aguarde."},429);
+      const value=await body(req);
+      if (value.all===true) await db().sql`update user_notifications set read_at=now() where user_id=${userId}::uuid and read_at is null`;
+      else if (validText(value.id,36) && /^[0-9a-f-]{36}$/i.test(value.id))
+        await db().sql`update user_notifications set read_at=now() where id=${value.id}::uuid and user_id=${userId}::uuid`;
+      else return json({error:"Notificação inválida."},400);
+      return json({ok:true});
+    }
+
+    if (path === "employer/profile" && method === "GET") {
+      const rows=await db().sql`select company_name,contact_name,contact_email,website,city,description,status,created_at
+        from company_profiles where user_id=${userId}::uuid`;
+      return json(rows[0]||null);
+    }
+    if (path === "employer/profile" && method === "POST") {
+      if (!await rateLimit(userId,"employer-profile",5,3600)) return json({error:"Limite de alterações do cadastro empresarial atingido."},429);
+      const value=await body(req);
+      if (![["companyName",120],["contactName",100],["contactEmail",254],["city",100]].every(([key,max])=>validText(value[key],max,2)))
+        return json({error:"Preencha os dados empresariais obrigatórios."},400);
+      if (!/^\S+@\S+\.\S+$/.test(value.contactEmail)) return json({error:"E-mail de contato inválido."},400);
+      const rows=await db().sql`insert into company_profiles
+        (user_id,company_name,contact_name,contact_email,website,city,description)
+        values (${userId}::uuid,${value.companyName.trim()},${value.contactName.trim()},${value.contactEmail.trim().toLowerCase()},
+          ${String(value.website||"").trim().slice(0,200)},${value.city.trim()},${String(value.description||"").trim().slice(0,1000)})
+        on conflict (user_id) do update set company_name=excluded.company_name,contact_name=excluded.contact_name,
+          contact_email=excluded.contact_email,website=excluded.website,city=excluded.city,description=excluded.description,updated_at=now()
+        returning company_name,contact_name,contact_email,website,city,description,status,created_at`;
+      return json(rows[0]);
+    }
+    if (path === "employer/jobs" && method === "GET") {
+      const rows=await db().sql`select cj.id,cj.payload,cj.status,cj.created_at,cj.expires_at
+        from company_jobs cj join company_profiles cp on cp.id=cj.company_id
+        where cp.user_id=${userId}::uuid order by cj.created_at desc`;
+      return json(rows.map(row=>({...row.payload,id:row.id,status:row.status,createdAt:row.created_at,expiresAt:row.expires_at})));
+    }
+    if (path === "employer/jobs" && method === "POST") {
+      if (!await rateLimit(userId,"employer-job-create",10,3600)) return json({error:"Limite de criação de vagas atingido."},429);
+      const value=await body(req);
+      const companies=await db().sql`select id,status,company_name from company_profiles where user_id=${userId}::uuid`;
+      const company=companies[0];
+      if (!company) return json({error:"Cadastre a empresa antes de criar uma vaga."},403);
+      if (![["title",100],["city",100],["description",3000],["salary",100]].every(([key,max])=>validText(value[key],max)))
+        return json({error:"Preencha cargo, cidade, descrição e remuneração."},400);
+      if (!["Presencial","Híbrido","Remoto"].includes(value.mode) ||
+          !["Jovem Aprendiz","Estágio","CLT","Temporário"].includes(value.contract))
+        return json({error:"Modalidade ou contrato inválido."},400);
+      const ageMin=Math.max(14,Math.min(99,Number(value.ageMin)||18));
+      const ageMax=Math.max(ageMin,Math.min(99,Number(value.ageMax)||99));
+      if (ageMin<18 && value.contract!=="Jovem Aprendiz") return json({error:"Oportunidades para menores de 18 anos devem ser Jovem Aprendiz."},400);
+      const initials=company.company_name.split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase();
+      const payload={title:value.title.trim(),company:company.company_name,initials,color:"#eaf0ff",type:value.contract,
+        category:String(value.category||"Outras oportunidades").slice(0,50),contract:value.contract,salary:value.salary.trim(),
+        city:value.city.trim(),mode:value.mode,ageMin,ageMax,education:Number(value.education)||0,
+        interests:Array.isArray(value.interests)?value.interests.slice(0,12):["Outras oportunidades"],
+        schedule:Array.isArray(value.schedule)?value.schedule.slice(0,8):["Horário comercial"],
+        description:value.description.trim(),tags:["Empresa cadastrada"],source:"company"};
+      const status=company.status==="verified"?"pending_review":"draft";
+      const rows=await db().sql`insert into company_jobs (company_id,payload,status)
+        values (${company.id}::uuid,${JSON.stringify(payload)}::jsonb,${status})
+        returning id,status,created_at`;
+      return json({...payload,id:rows[0].id,status:rows[0].status,createdAt:rows[0].created_at},201);
+    }
+    if (path === "employer/applications" && method === "GET") {
+      const companies=await db().sql`select id,status from company_profiles where user_id=${userId}::uuid`;
+      if (!companies.length || companies[0].status!=="verified") return json({error:"O acesso aos candidatos será liberado após a verificação da empresa."},403);
+      const rows=await db().sql`select a.id,a.status,a.history,a.created_at,j.id as job_id,j.payload,w.profile
+        from job_applications a join company_jobs j on j.id=a.job_id
+        join candidate_workspaces w on w.user_id=a.candidate_user_id
+        where j.company_id=${companies[0].id}::uuid order by a.created_at desc`;
+      return json(rows.map(row=>({id:row.id,status:row.status,history:row.history,createdAt:row.created_at,
+        job:{...row.payload,id:row.job_id},candidate:{fullName:row.profile?.fullName||"Candidato",
+          email:row.profile?.email||"",city:row.profile?.city||"",education:row.profile?.education||"",goal:row.profile?.goal||""}})));
+    }
+    if (path === "employer/applications/status" && method === "POST") {
+      if (!await rateLimit(userId,"application-status",60,60)) return json({error:"Muitas atualizações. Aguarde."},429);
+      const value=await body(req);
+      if (!validText(value.id,36) || !/^[0-9a-f-]{36}$/i.test(value.id) ||
+          !["Em análise","Entrevista","Aprovada","Recusada"].includes(value.status)) return json({error:"Etapa inválida."},400);
+      const owned=await db().sql`select a.id,a.candidate_user_id,j.payload from job_applications a
+        join company_jobs j on j.id=a.job_id join company_profiles cp on cp.id=j.company_id
+        where a.id=${value.id}::uuid and cp.user_id=${userId}::uuid and cp.status='verified'`;
+      if (!owned.length) return json({error:"Candidatura não encontrada ou acesso não autorizado."},404);
+      const updated=await db().sql`update job_applications set status=${value.status},
+        history=history || jsonb_build_array(jsonb_build_object('status',${value.status},'at',now(),'by','employer')),
+        updated_at=now() where id=${value.id}::uuid returning id,status,history`;
+      await createNotification(owned[0].candidate_user_id,"application_update","Sua candidatura foi atualizada",
+        "A empresa atualizou sua candidatura para "+owned[0].payload.title+": "+value.status,"/candidaturas");
+      return json(updated[0]);
+    }
+
     if (path === "employer/drafts" && method === "GET") {
       const rows = await db().sql`select id, company, title, city, mode, contract, description, status, created_at
         from employer_job_drafts where user_id = ${userId}::uuid order by created_at desc`;
