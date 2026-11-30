@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import ChatPage from './ChatPage.jsx';
+import { apiRequest } from './netlifyApi.js';
 import EmployerPage from './EmployerPage.jsx';
 import { jsPDF } from 'jspdf';
 import { EDUCATION, ageFromDate, getAge, compatibility, isEligible } from './jobMatching.js';
@@ -84,6 +85,37 @@ function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
   const [resume, setResume] = useState({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', objective:'', template:'classico' });
+  const [databaseLoaded, setDatabaseLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const data = await apiRequest('data');
+        if (!active) return;
+        if (data.profile) setProfile(data.profile);
+        if (Array.isArray(data.savedJobs)) setSaved(data.savedJobs);
+        if (Array.isArray(data.applications)) setApplications(data.applications);
+        if (Array.isArray(data.completedCourses)) setCompleted(data.completedCourses);
+        if (Array.isArray(data.resumes) && data.resumes[0]) setResume(data.resumes[0]);
+        setModalOpen(!data.profile);
+      } catch (error) {
+        console.info('StartJobs: usando armazenamento local enquanto o banco não estiver disponível.', error.message);
+      } finally { if (active) setDatabaseLoaded(true); }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!databaseLoaded) return undefined;
+    const payload = { profile, savedJobs:saved, applications, completedCourses:completed, resumes:[resume] };
+    const timer = setTimeout(() => {
+      apiRequest('data', { method:'PUT', body:JSON.stringify(payload) }).catch(error => {
+        console.info('StartJobs: não foi possível sincronizar com o Netlify Database.', error.message);
+      });
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [databaseLoaded, profile, saved, applications, completed, resume]);
 
   useEffect(() => { if (profile) localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }, [profile]);
   useEffect(() => { localStorage.setItem('startjobs.saved.v1', JSON.stringify(saved)); }, [saved]);
@@ -121,7 +153,8 @@ function App() {
   function deleteData() {
     if (!window.confirm('Tem certeza de que deseja excluir os dados salvos neste navegador?')) return;
     [PROFILE_KEY,APPLICATIONS_KEY,COMPLETED_KEY,'startjobs.saved.v1'].forEach(k => localStorage.removeItem(k));
-    setProfile(null); setApplications([]); setCompleted([]); setSaved([]); setModalOpen(true);
+    apiRequest('data', { method:'DELETE' }).catch(error => console.warn('Não foi possível excluir os dados na nuvem:', error.message));
+    setProfile(null); setApplications([]); setCompleted([]); setSaved([]); setResume({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', objective:'', template:'classico' }); setModalOpen(true);
   }
   function generatePdf() {
     const doc = new jsPDF();
