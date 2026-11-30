@@ -1,6 +1,8 @@
 -- StartJobs: estrutura persistente para todas as áreas disponíveis.
 -- Aplicada automaticamente pelo Netlify Database durante o deploy.
 
+create extension if not exists pgcrypto;
+
 create table if not exists startjobs_users (
   id uuid primary key,
   created_at timestamptz not null default now(),
