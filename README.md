@@ -54,7 +54,7 @@ Não é necessário configurar variáveis de ambiente para o front-end demonstra
 
 ## Funcionalidades disponíveis
 - Cadastro inicial em seis etapas, edição de perfil e opção de pular.
-- Catálogo com 22 oportunidades demonstrativas em áreas como administração, atendimento, comércio, logística, marketing, produção, serviços e tecnologia; filtros por área, modalidade e tipo de contrato.
+- Catálogo com 23 oportunidades demonstrativas em áreas como administração, atendimento, comércio, logística, marketing, produção, serviços e tecnologia; filtros por área, modalidade e tipo de contrato.
 - Bloqueio de vagas incompatíveis com a idade informada; para menores de 18 anos, somente vagas classificadas como Jovem Aprendiz.
 - Vagas salvas, persistidas no navegador.
 - Candidaturas e linha do tempo armazenadas localmente.
@@ -66,7 +66,7 @@ Não é necessário configurar variáveis de ambiente para o front-end demonstra
 ## Limitações importantes antes de produção
 Este repositório contém uma aplicação front-end funcional para demonstração, não uma plataforma de recrutamento em produção.
 
-- As 22 oportunidades atuais são dados fictícios para demonstração. Não representam vagas abertas ou empresas contratantes reais.
+- As 23 oportunidades atuais são dados fictícios para demonstração. Não representam vagas abertas ou empresas contratantes reais.
 - O botão de candidatura registra uma simulação local no navegador; nenhuma candidatura é enviada a empregadores.
 - Perfil, candidaturas e progresso ficam no armazenamento local do dispositivo. Não existe conta, login, sincronização entre dispositivos, API ou banco de dados.
 - O modo offline mantém o shell da aplicação disponível quando o navegador já armazenou os recursos; não fornece novas vagas nem sincroniza ações offline.
