@@ -31,6 +31,11 @@ export default function EmployerPage() {
       .finally(()=>{if(active)setLoading(false);});
     return ()=>{active=false;};
   },[]);
+  useEffect(()=>{
+    if(company?.status!=='verified')return undefined;
+    const timer=setInterval(()=>{apiRequest('employer/applications').then(rows=>setApplications(rows||[])).catch(()=>{});},30000);
+    return ()=>clearInterval(timer);
+  },[company?.status]);
 
   async function saveCompany(event){
     event.preventDefault();setSaving(true);setNotice('');
