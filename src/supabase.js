@@ -16,3 +16,23 @@ export function getSupabase() {
   });
   return client;
 }
+
+let anonymousSessionPromise;
+
+export async function ensureAnonymousSession(supabase) {
+  if (!anonymousSessionPromise) {
+    anonymousSessionPromise = (async () => {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (session) return session;
+      const { data, error } = await supabase.auth.signInAnonymously();
+      if (error) throw error;
+      return data.session;
+    })();
+  }
+  try {
+    return await anonymousSessionPromise;
+  } finally {
+    anonymousSessionPromise = null;
+  }
+}
