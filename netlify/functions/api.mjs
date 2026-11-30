@@ -250,9 +250,8 @@ export default async (req) => {
       if (!["Presencial","Híbrido","Remoto"].includes(value.mode) ||
           !["Jovem Aprendiz","Estágio","CLT","Temporário"].includes(value.contract))
         return json({error:"Modalidade ou contrato inválido."},400);
-      const ageMin=Math.max(14,Math.min(99,Number(value.ageMin)||18));
-      const ageMax=Math.max(ageMin,Math.min(99,Number(value.ageMax)||99));
-      if (ageMin<18 && value.contract!=="Jovem Aprendiz") return json({error:"Oportunidades para menores de 18 anos devem ser Jovem Aprendiz."},400);
+      const ageMin=value.contract==="Jovem Aprendiz"?14:18;
+      const ageMax=99;
       const initials=company.company_name.split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase();
       const payload={title:value.title.trim(),company:company.company_name,initials,color:"#eaf0ff",type:value.contract,
         category:String(value.category||"Outras oportunidades").slice(0,50),contract:value.contract,salary:value.salary.trim(),
