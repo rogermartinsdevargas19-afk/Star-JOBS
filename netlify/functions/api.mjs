@@ -173,7 +173,7 @@ export default async (req) => {
       if (!validText(value.jobId,36) || !/^[0-9a-f-]{36}$/i.test(value.jobId)) return json({error:"Vaga inválida."},400);
       const profiles=await db().sql`select profile from candidate_workspaces where user_id=${userId}::uuid`;
       const profile=profiles[0]?.profile;
-      if (!profile?.consent || !validText(profile?.fullName,120) || !validText(profile?.email,254)) return json({error:"Complete seu perfil e aceite o aviso de privacidade antes de se candidatar."},403);
+      if (!profile?.consent || !validText(profile?.fullName,120) || !validText(profile?.email,254) || !/^\\S+@\\S+\\.\\S+$/.test(profile.email)) return json({error:"Complete seu perfil, informe um e-mail válido e aceite o aviso de privacidade antes de se candidatar."},403);
       const age=ageFromBirthDate(profile.birthDate);
       if (age===null || age<14 || age>100) return json({error:"Confira sua data de nascimento no perfil."},403);
       const jobs=await db().sql`select cj.id,cj.payload,cp.user_id as employer_user_id
