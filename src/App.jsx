@@ -230,16 +230,16 @@ function App() {
   }
 
   const nav = [
-    {name:'Vagas',icon:Search},{name:'Bate-papo',icon:MessageCircle},{name:'Candidaturas',icon:Send},{name:'Notificações',icon:Bell},{name:'Empresas',icon:Building2},{name:'Aprender',icon:BookOpen},{name:'Perfil',icon:UserRound}
+    {name:'Vagas',icon:Search},{name:'Candidaturas',icon:Send},{name:'Notificações',icon:Bell},{name:'Empresas',icon:Building2},{name:'Aprender',icon:BookOpen},{name:'Perfil',icon:UserRound}
   ];
 
   return <div className="app-shell">
     <header className="topbar">
       <button className="brand" onClick={()=>setTab('Vagas')} aria-label="Ir para vagas"><span className="brand-mark"><Sparkles size={19}/></span><span>Start<span>Jobs</span></span></button>
-      <nav className="desktop-nav" aria-label="Navegação principal">{nav.map(item=><button key={item.name} className={tab===item.name?'nav-link active':'nav-link'} onClick={()=>item.name==='Bate-papo'?setChatOpen(true):setTab(item.name)}><item.icon size={17}/>{item.name}</button>)}</nav>
+      <nav className="desktop-nav" aria-label="Navegação principal">{nav.map(item=><button key={item.name} className={tab===item.name?'nav-link active':'nav-link'} onClick={()=>setTab(item.name)}><item.icon size={17}/>{item.name}</button>)}</nav>
       <div className="top-actions"><button className="notification-trigger" onClick={()=>{setTab('Notificações');refreshNotifications();}} aria-label="Abrir notificações"><Bell size={18}/>{notifications.filter(n=>!n.read_at).length>0&&<i>{notifications.filter(n=>!n.read_at).length>9?'9+':notifications.filter(n=>!n.read_at).length}</i>}</button><span className="welcome-mini">{profile?.fullName ? 'Olá, '+profile.fullName.split(' ')[0] : 'Boas-vindas!'}</span><button className="avatar" onClick={()=>setTab('Perfil')} aria-label="Abrir perfil">{profile?.fullName?.[0]?.toUpperCase() || <UserRound size={18}/>}</button><button className="mobile-menu-btn" onClick={()=>setMobileMenu(!mobileMenu)} aria-label="Abrir menu">{mobileMenu?<X/>:<Menu/>}</button></div>
     </header>
-    {mobileMenu && <div className="mobile-menu">{nav.map(item=><button key={item.name} onClick={()=>{if(item.name==='Bate-papo')setChatOpen(true);else setTab(item.name);setMobileMenu(false)}}><item.icon size={18}/>{item.name}</button>)}</div>}
+    {mobileMenu && <div className="mobile-menu">{nav.map(item=><button key={item.name} onClick={()=>{setTab(item.name);setMobileMenu(false)}}><item.icon size={18}/>{item.name}</button>)}</div>}
     <button className={'chat-launcher '+(chatOpen?'is-open':'')} onClick={()=>setChatOpen(open=>!open)} aria-label={chatOpen?'Fechar bate-papo':'Abrir bate-papo'} aria-expanded={chatOpen}><MessageCircle size={22}/><span>Bate-papo</span></button>
     {chatOpen && <aside className="chat-widget" aria-label="Bate-papo StartJobs"><div className="chat-widget-bar"><div><strong><MessageCircle size={17}/> Comunidade StartJobs</strong><span>Converse sobre oportunidades</span></div><button type="button" onClick={()=>setChatOpen(false)} aria-label="Fechar bate-papo"><X size={19}/></button></div><ChatPage profile={profile}/></aside>}
 
