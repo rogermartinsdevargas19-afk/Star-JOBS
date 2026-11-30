@@ -43,6 +43,39 @@ async function requireUser(req) {
     on conflict (id) do update set last_seen_at = now()`;
   return userId;
 }
+async function body(req) {
+  const raw = await req.text();
+  if (raw.length > 200_000) throw new Error("Requisição muito grande.");
+  try { return raw ? JSON.parse(raw) : {}; } catch { throw new Error("Formato de dados inválido."); }
+}
+async function rateLimit(userId, route, max = 20, windowSeconds = 60) {
+  const rows = await db().sql\`insert into api_rate_limits (user_id,route,window_started_at,request_count)
+    values (\${userId}::uuid,\${route},now(),1)
+    on conflict (user_id,route) do update set
+      request_count = case when api_rate_limits.window_started_at < now() - make_interval(secs => \${windowSeconds}) then 1 else api_rate_limits.request_count + 1 end,
+      window_started_at = case when api_rate_limits.window_started_at < now() - make_interval(secs => \${windowSeconds}) then now() else api_rate_limits.window_started_at end
+    returning request_count\`;
+  return Number(rows[0]?.request_count || 0) <= max;
+}
+function ageFromBirthDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(\`\${value}T00:00:00Z\`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0,10) !== value) return null;
+  const now = new Date();
+  let age = now.getUTCFullYear() - date.getUTCFullYear();
+  if (now.getUTCMonth() < date.getUTCMonth() || (now.getUTCMonth() === date.getUTCMonth() && now.getUTCDate() < date.getUTCDate())) age--;
+  return age;
+}
+function sameOrigin(req, url) {
+  const origin = req.headers.get("origin");
+  if (origin) { try { if (new URL(origin).origin !== url.origin) return false; } catch { return false; } }
+  return req.headers.get("sec-fetch-site") !== "cross-site";
+}
+async function createNotification(userId, kind, title, message, link = "") {
+  return db().sql\`insert into user_notifications (user_id,kind,title,message,link)
+    values (\${userId}::uuid,\${kind},\${title},\${message},\${link})\`;
+}
+
 function validText(value, max) {
   return typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
 }
@@ -63,6 +96,7 @@ export default async (req) => {
 
     const userId = await requireUser(req);
     if (!userId) return json({ error:"Sessão inválida. Atualize a página e tente novamente." }, 401);
+    if (!["GET","HEAD","OPTIONS"].includes(method) && !sameOrigin(req,url)) return json({error:"Origem da requisição não autorizada."},403);
 
     if (path === "jobs" && method === "GET") {
       for (const job of JOBS) {
