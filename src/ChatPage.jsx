@@ -28,6 +28,8 @@ export default function ChatPage({ profile }) {
   const [sending, setSending] = useState(false);
   const [userId, setUserId] = useState(null);
   const listRef = useRef(null);
+  const channelRef = useRef(null);
+  const [onlineCount, setOnlineCount] = useState(0);
   const activeRoom = ROOMS.find(item => item.id === room) || ROOMS[0];
 
   useEffect(() => {
@@ -55,16 +57,23 @@ export default function ChatPage({ profile }) {
         if (cancelled) return;
         setMessages((history.data || []).reverse());
 
-        channel = supabase.channel('startjobs-chat-' + room)
+        channel = supabase.channel('startjobs-chat-' + room, { config: { presence: { key: session.user.id } } })
+          .on('presence', { event: 'sync' }, () => {
+            if (!cancelled && channel) setOnlineCount(Object.keys(channel.presenceState()).length);
+          })
           .on('postgres_changes', {
             event: 'INSERT', schema: 'public', table: 'chat_messages', filter: 'room=eq.' + room
           }, payload => {
             const incoming = payload.new;
             setMessages(previous => previous.some(item => item.id === incoming.id) ? previous : [...previous, incoming].slice(-60));
           })
-          .subscribe(subscriptionStatus => {
+          .subscribe(async subscriptionStatus => {
             if (cancelled) return;
-            if (subscriptionStatus === 'SUBSCRIBED') setStatus('connected');
+            if (subscriptionStatus === 'SUBSCRIBED') {
+              setStatus('connected');
+              channelRef.current = channel;
+              await channel.track({ display_name: nickname.trim().slice(0,24) || 'Participante' });
+            }
             if (subscriptionStatus === 'CHANNEL_ERROR' || subscriptionStatus === 'TIMED_OUT') {
               setStatus('error');
               setError('A conexão em tempo real caiu. Tente trocar de sala ou recarregar a página.');
@@ -81,6 +90,8 @@ export default function ChatPage({ profile }) {
     connect();
     return () => {
       cancelled = true;
+      channelRef.current = null;
+      setOnlineCount(0);
       if (channel) supabase.removeChannel(channel);
     };
   }, [supabase, room]);
@@ -88,6 +99,12 @@ export default function ChatPage({ profile }) {
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [messages, room]);
+
+  useEffect(() => {
+    if (status === 'connected' && channelRef.current) {
+      channelRef.current.track({ display_name: nickname.trim().slice(0,24) || 'Participante' });
+    }
+  }, [nickname, status]);
 
   async function sendMessage(event) {
     event.preventDefault();
@@ -130,10 +147,10 @@ export default function ChatPage({ profile }) {
       <div className="chat-panel">
         <div className="chat-panel-head">
           <div><span className="eyebrow blue">SALA DE CONVERSA</span><h2><Hash size={18}/>{activeRoom.label}</h2></div>
-          <span className={'chat-connection '+(status==='connected'?'online':status==='connecting'?'pending':'offline')}>
+          <div className="chat-head-status"><span className="chat-online-count"><Users size={13}/>{onlineCount} online</span><span className={'chat-connection '+(status==='connected'?'online':status==='connecting'?'pending':'offline')}>
             {status==='connected'?<Wifi size={14}/>:status==='connecting'?<LoaderCircle size={14} className="chat-spin"/>:<WifiOff size={14}/>}
             {status==='connected'?'Ao vivo':status==='connecting'?'Conectando…':status==='not-configured'?'Não configurado':'Desconectado'}
-          </span>
+          </span></div>
         </div>
 
         <div className="chat-messages" ref={listRef} aria-live="polite" aria-label="Mensagens da sala">
