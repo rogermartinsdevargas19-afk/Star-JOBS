@@ -56,6 +56,21 @@ export default function EmployerPage() {
       setNotice('Etapa da candidatura atualizada e candidato notificado.');
     }catch(error){setNotice(error.message||'Não foi possível atualizar a candidatura.');}
   }
+  async function pauseJob(job){
+    try{
+      await apiRequest('employer/jobs/status',{method:'POST',body:JSON.stringify({id:job.id,status:'paused'})});
+      setJobs(old=>old.map(item=>item.id===job.id?{...item,status:'paused'}:item));
+      setNotice('Vaga pausada e removida da busca pública.');
+    }catch(error){setNotice(error.message||'Não foi possível pausar a vaga.');}
+  }
+  async function deleteJob(job){
+    if(!window.confirm('Excluir este rascunho de vaga?'))return;
+    try{
+      await apiRequest('employer/jobs?id='+encodeURIComponent(job.id),{method:'DELETE'});
+      setJobs(old=>old.filter(item=>item.id!==job.id));
+      setNotice('Rascunho removido.');
+    }catch(error){setNotice(error.message||'Não foi possível excluir a vaga.');}
+  }
 
   if(loading)return <section className="page-section"><div className="empty-state"><LoaderCircle size={28}/><h3>Carregando área empresarial…</h3></div></section>;
 
@@ -101,7 +116,7 @@ export default function EmployerPage() {
         {!company&&<small>Cadastre a empresa na aba Empresa antes de enviar vagas.</small>}
       </form>
       <div className="employer-list"><div className="side-card-title"><h2>Oportunidades enviadas</h2><span className="completion-count">{jobs.length}</span></div>
-        {!jobs.length?<div className="empty-state"><BriefcaseBusiness size={28}/><h3>Nenhuma vaga enviada</h3><p>As vagas aparecerão aqui com o status de revisão.</p></div>:jobs.map(job=><article className="employer-job-card" key={job.id}><div><span className="eyebrow blue">{job.status==='published'?'Publicada':job.status==='pending_review'?'Em revisão':job.status==='rejected'?'Não aprovada':'Rascunho / aguardando verificação'}</span><h3>{job.title}</h3><p><MapPin size={13}/>{job.city} · <Laptop size={13}/>{job.mode}</p><small>{job.contract} · {job.salary}</small><p>{job.description}</p></div></article>)}
+        {!jobs.length?<div className="empty-state"><BriefcaseBusiness size={28}/><h3>Nenhuma vaga enviada</h3><p>As vagas aparecerão aqui com o status de revisão.</p></div>:jobs.map(job=><article className="employer-job-card" key={job.id}><div><span className="eyebrow blue">{job.status==='published'?'Publicada':job.status==='pending_review'?'Em revisão':job.status==='paused'?'Pausada':job.status==='rejected'?'Não aprovada':'Rascunho / aguardando verificação'}</span><h3>{job.title}</h3><p><MapPin size={13}/>{job.city} · <Laptop size={13}/>{job.mode}</p><small>{job.contract} · {job.salary}</small><p>{job.description}</p></div><div className="employer-job-actions">{job.status==='published'?<button className="secondary-btn" onClick={()=>pauseJob(job)}>Pausar vaga</button>:<button className="danger-action" onClick={()=>deleteJob(job)}>Excluir</button>}</div></article>)}
       </div>
     </div>}
 
