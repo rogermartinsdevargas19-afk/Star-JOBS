@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MessageCircle, Send, Users, Wifi, WifiOff, LoaderCircle, ShieldCheck, Hash } from 'lucide-react';
-import { getSupabase } from './supabase.js';
+import { getSupabase, ensureAnonymousSession } from './supabase.js';
 
 const ROOMS = [
   { id:'geral', label:'Geral', description:'Converse sobre o mercado de trabalho e compartilhe dicas.' },
@@ -43,13 +43,7 @@ export default function ChatPage({ profile }) {
       setStatus('connecting');
       setError('');
       try {
-        let { data: { session }, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError) throw sessionError;
-        if (!session) {
-          const result = await supabase.auth.signInAnonymously();
-          if (result.error) throw result.error;
-          session = result.data.session;
-        }
+        const session = await ensureAnonymousSession(supabase);
         if (!session?.user?.id) throw new Error('Não foi possível iniciar sua sessão de bate-papo.');
         if (cancelled) return;
         setUserId(session.user.id);
