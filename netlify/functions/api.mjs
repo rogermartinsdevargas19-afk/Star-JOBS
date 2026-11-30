@@ -31,11 +31,6 @@ function cookie(id) {
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), { status, headers: { "content-type":"application/json; charset=utf-8", "cache-control":"no-store", ...headers } });
 }
-async function body(req) {
-  const length = Number(req.headers.get("content-length") || 0);
-  if (length > 200_000) throw new Error("Requisição muito grande.");
-  return req.json();
-}
 async function requireUser(req) {
   const userId = readSession(req);
   if (!userId) return null;
@@ -49,17 +44,17 @@ async function body(req) {
   try { return raw ? JSON.parse(raw) : {}; } catch { throw new Error("Formato de dados inválido."); }
 }
 async function rateLimit(userId, route, max = 20, windowSeconds = 60) {
-  const rows = await db().sql\`insert into api_rate_limits (user_id,route,window_started_at,request_count)
-    values (\${userId}::uuid,\${route},now(),1)
+  const rows = await db().sql`insert into api_rate_limits (user_id,route,window_started_at,request_count)
+    values (${userId}::uuid,${route},now(),1)
     on conflict (user_id,route) do update set
-      request_count = case when api_rate_limits.window_started_at < now() - make_interval(secs => \${windowSeconds}) then 1 else api_rate_limits.request_count + 1 end,
-      window_started_at = case when api_rate_limits.window_started_at < now() - make_interval(secs => \${windowSeconds}) then now() else api_rate_limits.window_started_at end
-    returning request_count\`;
+      request_count = case when api_rate_limits.window_started_at < now() - make_interval(secs => ${windowSeconds}) then 1 else api_rate_limits.request_count + 1 end,
+      window_started_at = case when api_rate_limits.window_started_at < now() - make_interval(secs => ${windowSeconds}) then now() else api_rate_limits.window_started_at end
+    returning request_count`;
   return Number(rows[0]?.request_count || 0) <= max;
 }
 function ageFromBirthDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const date = new Date(\`\${value}T00:00:00Z\`);
+  const date = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0,10) !== value) return null;
   const now = new Date();
   let age = now.getUTCFullYear() - date.getUTCFullYear();
@@ -72,8 +67,8 @@ function sameOrigin(req, url) {
   return req.headers.get("sec-fetch-site") !== "cross-site";
 }
 async function createNotification(userId, kind, title, message, link = "") {
-  return db().sql\`insert into user_notifications (user_id,kind,title,message,link)
-    values (\${userId}::uuid,\${kind},\${title},\${message},\${link})\`;
+  return db().sql`insert into user_notifications (user_id,kind,title,message,link)
+    values (${userId}::uuid,${kind},${title},${message},${link})`;
 }
 
 function validText(value, max) {
