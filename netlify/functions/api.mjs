@@ -142,6 +142,7 @@ export default async (req) => {
     }
 
     if (path === "data" && method === "PUT") {
+      if (!await rateLimit(userId,"workspace-write",30,60)) return json({error:"Muitas atualizações. Aguarde um instante."},429);
       const value = await body(req);
       const profile = value.profile ?? null;
       const savedJobs = Array.isArray(value.savedJobs) ? value.savedJobs.slice(0,500) : [];
@@ -285,6 +286,7 @@ export default async (req) => {
       return json({...payload,id:rows[0].id,status:rows[0].status,createdAt:rows[0].created_at},201);
     }
     if (path === "employer/jobs/status" && method === "POST") {
+      if (!await rateLimit(userId,"employer-job-pause",30,3600)) return json({error:"Limite de ações de vaga atingido."},429);
       const value=await body(req);
       if (!validText(value.id,36) || !/^[0-9a-f-]{36}$/i.test(value.id) || value.status!=="paused")
         return json({error:"Ação inválida."},400);
@@ -295,6 +297,7 @@ export default async (req) => {
       return json({ok:true,status:"paused"});
     }
     if (path === "employer/jobs" && method === "DELETE") {
+      if (!await rateLimit(userId,"employer-job-delete",20,3600)) return json({error:"Limite de exclusões de vaga atingido."},429);
       const id=url.searchParams.get("id");
       if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return json({error:"ID da vaga inválido."},400);
       const rows=await db().sql`delete from company_jobs cj using company_profiles cp
@@ -342,6 +345,7 @@ export default async (req) => {
       return json(rows);
     }
     if (path === "employer/drafts" && method === "POST") {
+      if (!await rateLimit(userId,"employer-draft",20,3600)) return json({error:"Limite de rascunhos atingido."},429);
       const value = await body(req);
       if (![["company",80],["title",100],["city",80],["description",1200]].every(([k,n])=>validText(value[k],n))) {
         return json({ error:"Confira os campos obrigatórios do rascunho." }, 400);
