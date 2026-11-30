@@ -139,6 +139,7 @@ export default async (req) => {
       await db().sql`delete from employer_job_drafts where user_id = ${userId}::uuid`;
       await db().sql`delete from chat_messages where user_id = ${userId}::uuid`;
       await db().sql`delete from chat_presence where user_id = ${userId}::uuid`;
+      await db().sql`delete from api_rate_limits where user_id = ${userId}::uuid`;
       return json({ ok:true });
     }
 
