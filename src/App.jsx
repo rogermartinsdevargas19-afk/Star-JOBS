@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ChatPage from './ChatPage.jsx';
 import { apiRequest } from './netlifyApi.js';
 import { JOBS } from './jobs.js';
@@ -67,6 +67,7 @@ function App() {
   const [notifications, setNotifications] = useState([]);
   const [applyingId, setApplyingId] = useState(null);
   const [actionNotice, setActionNotice] = useState('');
+  const skipNextSync = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -97,6 +98,7 @@ function App() {
 
   useEffect(() => {
     if (!databaseLoaded) return undefined;
+    if (skipNextSync.current) { skipNextSync.current = false; return undefined; }
     const payload = { profile, savedJobs:saved, applications, completedCourses:completed, resumes:[resume] };
     const timer = setTimeout(() => {
       apiRequest('data', { method:'PUT', body:JSON.stringify(payload) }).catch(error => {
@@ -166,11 +168,16 @@ function App() {
     setApplications(prev => prev.map(item => item.id!==id ? item : ({...item,status,history:[...(item.history||[{status:item.status,at:new Date().toISOString()}]),{status,at:new Date().toISOString()}]})));
   }
   function updateProfile(next) { setProfile(next); setModalOpen(false); setEditing(false); }
-  function deleteData() {
+  async function deleteData() {
     if (!window.confirm('Tem certeza de que deseja excluir seus dados salvos no site e neste navegador?')) return;
-    [PROFILE_KEY,APPLICATIONS_KEY,COMPLETED_KEY,'startjobs.saved.v1','startjobs.employer.drafts.v1','startjobs.chat.nickname.v1'].forEach(k => localStorage.removeItem(k));
-    apiRequest('data', { method:'DELETE' }).catch(error => console.warn('Não foi possível excluir os dados na nuvem:', error.message));
-    setProfile(null); setApplications([]); setRealApplications([]); setNotifications([]); setCompleted([]); setSaved([]); setResume({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', experience:'', portfolio:'', languages:'', objective:'', template:'classico' }); setModalOpen(true);
+    try {
+      await apiRequest('data', { method:'DELETE' });
+      skipNextSync.current = true;
+      [PROFILE_KEY,APPLICATIONS_KEY,COMPLETED_KEY,'startjobs.saved.v1','startjobs.employer.drafts.v1','startjobs.chat.nickname.v1'].forEach(k => localStorage.removeItem(k));
+      setProfile(null); setApplications([]); setRealApplications([]); setNotifications([]); setCompleted([]); setSaved([]);
+      setResume({ courses:'', skills:'Comunicação, pontualidade, organização', projects:'', experience:'', portfolio:'', languages:'', objective:'', template:'classico' });
+      setModalOpen(true); setActionNotice('Seus dados associados à sessão foram excluídos do banco.');
+    } catch(error) { setActionNotice(error.message||'Não foi possível concluir a exclusão dos dados na nuvem.'); }
   }
   function generatePdf() {
     const doc = new jsPDF();
@@ -192,7 +199,6 @@ function App() {
     };
     section('OBJETIVO PROFISSIONAL',resume.objective || profile?.goal || 'Busco minha primeira oportunidade para aprender, contribuir e desenvolver minhas habilidades.');
     section('FORMAÇÃO',profile?.education);
-    section('CURSOS',resume.courses);
     section('EXPERIÊNCIA E ATIVIDADES',resume.experience);
     section('CURSOS E CERTIFICADOS',resume.courses);
     section('HABILIDADES',resume.skills);
@@ -220,7 +226,7 @@ function App() {
           <div className="hero-copy"><span className="eyebrow"><Sparkles size={14}/> SEU FUTURO COMEÇA AQUI</span><h1>Seu primeiro passo<br/><span>para o mercado de trabalho.</span></h1><p>Oportunidades pensadas para quem está começando. Descubra vagas que combinam com você e dê o próximo passo com confiança.</p><button className="hero-cta" onClick={()=>setTab('Perfil')}>Completar meu perfil <ArrowRight size={17}/></button></div>
           <div className="hero-art"><div className="art-orbit orbit-one"></div><div className="art-orbit orbit-two"></div><div className="art-card"><div className="art-check"><Check size={22}/></div><strong>Novas possibilidades</strong><span>Uma oportunidade de cada vez.</span><div className="art-progress"><i/></div><small>Seu caminho está começando</small></div><div className="floating-star"><Star size={18} fill="currentColor"/></div></div>
         </div>
-        <div className="section-heading"><div><span className="eyebrow blue">OPORTUNIDADES PARA VOCÊ</span><h2>Encontre sua próxima oportunidade</h2><p>{profile?.fullName ? 'Vagas selecionadas com base no seu perfil.' : 'Explore oportunidades de entrada e encontre seu caminho.'}</p></div><span className="demo-label"><CircleDot size={13}/> Vagas demonstrativas</span></div>
+        <div className="section-heading"><div><span className="eyebrow blue">OPORTUNIDADES PARA VOCÊ</span><h2>Encontre sua próxima oportunidade</h2><p>{profile?.fullName ? 'Vagas selecionadas com base no seu perfil.' : 'Explore oportunidades de entrada e encontre seu caminho.'}</p></div><span className="demo-label"><CircleDot size={13}/> {jobCatalog.some(job=>job.applicationEnabled)?'Vagas verificadas e oportunidades de exemplo':'Vagas demonstrativas'}</span></div>
         <div className="search-panel"><div className="search-input"><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cargo, empresa ou palavra-chave" aria-label="Buscar vagas"/></div><div className="advanced-search"><label><MapPin size={15}/><input value={cityFilter} onChange={e=>setCityFilter(e.target.value)} placeholder="Cidade ou região" aria-label="Filtrar por cidade"/></label><label><Laptop size={15}/><select value={modeFilter} onChange={e=>setModeFilter(e.target.value)} aria-label="Modalidade"><option>Todas</option><option>Remoto</option><option>Híbrido</option><option>Presencial</option></select></label><label className="salary-filter">R$<input type="number" min="0" value={minSalary} onChange={e=>setMinSalary(e.target.value)} placeholder="Salário mínimo" aria-label="Salário mínimo"/></label></div><div className="filter-heading">Explore por modalidade, contrato ou área profissional</div><div className="filter-row">{['Todas','Salvas','Jovem Aprendiz','Estágio','CLT','Temporário','Remoto','Sem experiência','Administrativo','Atendimento','Comércio','Logística','Marketing','Produção','Serviços','Tecnologia'].map(f=><button key={f} className={filter===f?'filter-chip selected':'filter-chip'} onClick={()=>setFilter(f)}>{f}</button>)}</div><div className="results-summary"><strong>{visibleJobs.length} {visibleJobs.length===1?'oportunidade encontrada':'oportunidades encontradas'}</strong><span>Use os filtros para explorar por área, modalidade ou contrato.</span></div></div>
         <div className="jobs-layout"><div className="job-list">{visibleJobs.map(job=><JobCard key={job.id} job={job} match={compatibility(job,profile||emptyProfile)} saved={saved.includes(job.id)} applied={realApplications.some(a=>a.jobId===job.id)} applying={applyingId===job.id} onSave={()=>setSaved(s=>s.includes(job.id)?s.filter(x=>x!==job.id):[...s,job.id])} onApply={()=>apply(job)}/>)}
           {!visibleJobs.length && <div className="empty-state"><Search size={30}/><h3>Nenhuma vaga encontrada</h3><p>Tente mudar os filtros ou usar outros termos de busca.</p><button className="secondary-btn" onClick={()=>{setFilter('Todas');setQuery('');setCityFilter('');setModeFilter('Todas');setMinSalary('')}}>Limpar filtros</button></div>}
