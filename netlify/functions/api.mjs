@@ -7,25 +7,26 @@ const SESSION_TTL = 60 * 60 * 24 * 30;
 const ROOMS = new Set(["geral","primeiro-emprego","administrativo","atendimento","tecnologia","logistica"]);
 const db = () => getDatabase();
 
-function sign(id) {
+function sign(value) {
   const secret = process.env.STARTJOBS_SESSION_SECRET;
   if (!secret || secret.length < 32) throw new Error("STARTJOBS_SESSION_SECRET precisa ter pelo menos 32 caracteres.");
-  return createHmac("sha256", secret).update(id).digest("hex");
+  return createHmac("sha256", secret).update(value).digest("hex");
 }
 function readSession(req) {
   const raw = req.headers.get("cookie") || "";
   const token = raw.split(";").map(x => x.trim()).find(x => x.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
   if (!token) return null;
-  const [id, signature] = decodeURIComponent(token).split(".");
-  if (!id || !signature) return null;
-  const expected = Buffer.from(sign(id), "hex");
+  const [id, expires, signature] = decodeURIComponent(token).split(".");
+  if (!id || !expires || !signature || !/^\\d+$/.test(expires) || Number(expires) <= Date.now()) return null;
+  const expected = Buffer.from(sign(id + "." + expires), "hex");
   let supplied;
   try { supplied = Buffer.from(signature, "hex"); } catch { return null; }
   return supplied.length === expected.length && timingSafeEqual(supplied, expected) ? id : null;
 }
 function cookie(id) {
+  const expires = String(Date.now() + SESSION_TTL * 1000);
   const secure = process.env.CONTEXT === "dev" ? "" : "; Secure";
-  return `${COOKIE}=${encodeURIComponent(id + "." + sign(id))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL}${secure}`;
+  return `${COOKIE}=${encodeURIComponent(id + "." + expires + "." + sign(id + "." + expires))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL}${secure}`;
 }
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), { status, headers: { "content-type":"application/json; charset=utf-8", "cache-control":"no-store", ...headers } });
