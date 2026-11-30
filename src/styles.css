@@ -199,3 +199,7 @@ button:disabled{cursor:not-allowed;opacity:.72}
 .job-company>span{display:flex;align-items:center;gap:4px}
 .job-company>span svg{color:#16845b}
 @media(max-width:720px){.employer-applicant-card{grid-template-columns:1fr}.notification-trigger{width:34px;height:34px}.notifications-panel{padding:13px}}
+
+.employer-job-actions{display:flex;align-items:flex-start;flex-shrink:0}
+.employer-job-actions .secondary-btn,.employer-job-actions .danger-action{white-space:nowrap}
+.application-card>.danger-action{margin-top:12px}
