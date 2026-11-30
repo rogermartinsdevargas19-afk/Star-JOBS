@@ -210,6 +210,7 @@ export default async (req) => {
         history=history || jsonb_build_array(jsonb_build_object('status','Cancelada','at',now(),'by','candidate')),
         updated_at=now() where id=${value.id}::uuid and candidate_user_id=${userId}::uuid and status in ('Enviada','Em análise')
         returning id,status,history`;
+      if(!updated.length) return json({error:"A candidatura foi alterada em outra sessão. Atualize a página."},409);
       await createNotification(owned[0].employer_user_id,"application_withdrawn","Candidatura cancelada",
         "O candidato cancelou a candidatura para "+owned[0].payload.title,"/empresas");
       return json(updated[0]);
@@ -329,6 +330,7 @@ export default async (req) => {
       const updated=await db().sql`update job_applications set status=${value.status},
         history=history || jsonb_build_array(jsonb_build_object('status',${value.status},'at',now(),'by','employer')),
         updated_at=now() where id=${value.id}::uuid returning id,status,history`;
+      if(!updated.length) return json({error:"A candidatura foi alterada em outra sessão. Atualize a página."},409);
       await createNotification(owned[0].candidate_user_id,"application_update","Sua candidatura foi atualizada",
         "A empresa atualizou sua candidatura para "+owned[0].payload.title+": "+value.status,"/candidaturas");
       return json(updated[0]);
