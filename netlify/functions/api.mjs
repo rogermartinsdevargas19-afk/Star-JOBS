@@ -105,8 +105,15 @@ export default async (req) => {
           on conflict (id) do update set payload=excluded.payload, updated_at=now()
           where job_catalog.source='demo'`;
       }
-      const rows = await db().sql`select payload from job_catalog where published=true order by created_at asc`;
-      return json(rows.map(row => row.payload));
+      const demos = await db().sql`select payload from job_catalog where published=true order by created_at asc`;
+      const companyRows = await db().sql`select cj.id,cj.payload,cp.company_name from company_jobs cj
+        join company_profiles cp on cp.id=cj.company_id
+        where cj.status='published' and cp.status='verified' and (cj.expires_at is null or cj.expires_at>now())
+        order by cj.created_at desc`;
+      return json([
+        ...companyRows.map(row=>({...row.payload,id:row.id,company:row.company_name,source:"company",applicationEnabled:true,companyVerified:true})),
+        ...demos.map(row=>({...row.payload,source:"demo",applicationEnabled:false}))
+      ]);
     }
 
     if (path === "data" && method === "GET") {
@@ -124,7 +131,11 @@ export default async (req) => {
     }
 
     if (path === "data" && method === "DELETE") {
+      if (!await rateLimit(userId,"data-delete",3,3600)) return json({error:"Limite de exclusões atingido. Tente mais tarde."},429);
       await db().sql`delete from candidate_workspaces where user_id = ${userId}::uuid`;
+      await db().sql`delete from job_applications where candidate_user_id = ${userId}::uuid`;
+      await db().sql`delete from user_notifications where user_id = ${userId}::uuid`;
+      await db().sql`delete from company_profiles where user_id = ${userId}::uuid`;
       await db().sql`delete from employer_job_drafts where user_id = ${userId}::uuid`;
       await db().sql`delete from chat_messages where user_id = ${userId}::uuid`;
       await db().sql`delete from chat_presence where user_id = ${userId}::uuid`;
